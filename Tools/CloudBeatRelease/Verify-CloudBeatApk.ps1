@@ -162,6 +162,7 @@ function Get-CloudBeatDexDefinitions([IO.Compression.ZipArchiveEntry] $Entry) {
         $classOffset + 32L*$classes -gt $data.Length) { throw 'Повреждены таблицы DEX' }
 
     $yandex = $appMetrica = $false
+    $startupClasses = [Collections.Generic.List[string]]::new()
     $identifierCount = 0
     $other = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     for ($i=0; $i -lt $classes; $i++) {
@@ -179,6 +180,10 @@ function Get-CloudBeatDexDefinitions([IO.Compression.ZipArchiveEntry] $Entry) {
         $end = [Array]::IndexOf($data,[byte]0,[int]$start)
         if ($end -le $start -or $data[$start] -ne 76 -or $data[$end-1] -ne 59) { throw 'Повреждён дескриптор класса DEX' }
         $name = [Text.Encoding]::ASCII.GetString($data,$start+1,$end-$start-2)
+        if ($name -cin @('com/google/android/play/core/assetpacks/AssetPackManager',
+                'com/google/android/play/core/assetpacks/AssetPackManagerFactory','com/google/android/gms/tasks/Task')) {
+            $startupClasses.Add($name.Substring($name.LastIndexOf('/')+1))
+        }
         if ($name -ceq 'com/yandex/mobile/ads/common/YandexAds') { $yandex = $true }
         if ($name -ceq 'io/appmetrica/analytics/AppMetrica') { $appMetrica = $true }
         if ($name -cmatch '^com/google/android/gms/(?:ads/identifier/|ads_identifier/R(?:\$.*)?$)') {
@@ -190,6 +195,7 @@ function Get-CloudBeatDexDefinitions([IO.Compression.ZipArchiveEntry] $Entry) {
     return [pscustomobject]@{
         file = $Entry.FullName
         classDefinitions = $classes
+        startupClasses = $startupClasses.ToArray()
         yandex = $yandex
         appMetrica = $appMetrica
         adsIdentifierClasses = $identifierCount
@@ -237,6 +243,7 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
         dexFiles = @()
     }
     $metadataCount = 0
+    $startup = @()
     $checked = 0
     $zip = [IO.Compression.ZipFile]::OpenRead($Path)
     try {
@@ -255,11 +262,15 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
                 if ($TestAds -and $identifierFile) { [void]$references.Add($entry.FullName) }
                 elseif ($TestAds) { [void]$strongHits.Add($match.Value) }
             }
-            if ($TestAds -and $dex) {
+            $rootDex = $entry.FullName -cmatch '^classes(?:[2-9]|[1-9][0-9]+)?\.dex$'
+            if ($rootDex -or ($TestAds -and $dex)) {
                 $definitions = Get-CloudBeatDexDefinitions $entry
+                if ($rootDex) { $startup += $definitions.startupClasses }
+            }
+            if ($TestAds -and $dex) {
                 $demo.dexFiles += $definitions
                 foreach ($other in $definitions.otherAdPackages) { [void]$strongHits.Add($other) }
-                if ($entry.FullName -cmatch '^classes(?:[2-9]|[1-9][0-9]+)?\.dex$') {
+                if ($rootDex) {
                     if ($definitions.yandex) { $demo.yandexDex = $true }
                     if ($definitions.appMetrica) { $demo.appMetricaDex = $true }
                 }
@@ -315,6 +326,7 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
         }
         $scan = [ordered]@{
             abis = $abis
+            unityStartupClasses = $startup
             scannedEntries = $checked
             sdkMarkers = $markers
             optionalReferences = @($references | Sort-Object)
@@ -387,6 +399,18 @@ try {
         if ($actualPackage -cne $package) { "пакет $actualPackage вместо $package" }
         if ($code -ne $VersionCode) { "versionCode $code вместо $VersionCode" }
         if ($version -cne $VersionName) { "versionName $version вместо $VersionName" }
+        # Unity's optional lookup is also present in builds without the API.
+        # Only class definitions in launchable DEX files satisfy this check.
+        foreach ($type in 'AssetPackManager','AssetPackManagerFactory','Task') {
+            if ($type -cnotin $payload.unityStartupClasses) { "Нет класса $type для запуска Unity" }
+        }
+        foreach ($item in [regex]::Matches($manifest,'(?m)^[ \t]*E: (?:service|receiver)\b[^\r\n]*\r?\n((?:[ \t]*A:[^\r\n]*\r?\n)+)')) {
+            $attrs = $item.Groups[1].Value
+            if ($attrs -cmatch 'android:name[^=]*="com\.google\.android\.play\.core\.assetpacks\.' -and
+                (Get-CloudBeatBoolean $attrs 'exported' $true)) {
+                'Компонент загрузки ресурсов доступен другим приложениям'
+            }
+        }
         $expectedLabel = if ($Mode -eq 'Preview' -and $VersionCode -lt 4) { 'Ритм облаков' } else { 'Cloud Beat' }
         if ($label -cne $expectedLabel -or $defaultLabel -cne $expectedLabel) { "названия «$label» и «$defaultLabel» вместо «$expectedLabel»" }
         if ($native.Trim() -cne "'arm64-v8a'" -or ($payload.abis -join ',') -cne 'arm64-v8a') { "ожидается только ARM64, найдено $native" }
