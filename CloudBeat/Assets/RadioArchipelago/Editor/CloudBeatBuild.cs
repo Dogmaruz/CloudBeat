@@ -138,7 +138,7 @@ namespace RadioArchipelago.Editor
                 PlayerSettings.Android.targetArchitectures!=AndroidArchitecture.ARM64 ||
                 PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android)!=ScriptingImplementation.IL2CPP)
                 throw new BuildFailedException("Check the offline Android target and editor simulation mode.");
-            string[] legal={"Publisher","Nunito","Manrope","LiberationSans","Lucide","VContainer","UnityPackages","URP","RPcore","Burst","VisualScripting"};
+            string[] legal={"Publisher","Nunito","Manrope","DejaVuSerif","LiberationSans","Lucide","VContainer","UnityPackages","URP","RPcore","Burst","VisualScripting"};
             foreach(var name in legal)
             {
                 var asset=Resources.Load<TextAsset>("CloudBeat/Legal/"+name);
@@ -161,6 +161,9 @@ namespace RadioArchipelago.Editor
                 sources.Count(p=>p.StartsWith("Assets/Resources/CloudBeat/Voices/"))!=30 ||
                 !sources.Contains("Assets/Resources/CloudBeat/AngelPlumes.shader") ||
                 !sources.Contains("Assets/Resources/CloudBeat/BackpackFinish.shader") ||
+                !sources.Contains("Assets/Resources/CloudBeat/House/Lantern.shader") ||
+                !sources.Contains("Assets/Resources/CloudBeat/House/Ruins.png") ||
+                !sources.Contains("Assets/Resources/CloudBeat/House/DejaVuSerif.ttf") ||
                 sources.Any(p=>p.Contains("/OriginalAudio/") || p.Contains("GeneratorTest") || p.Contains("AlwaysRememberMeowCat")) ||
                 !sources.Any(p=>p.EndsWith("CloudRegatta.skytrail",StringComparison.Ordinal)))
                 throw new BuildFailedException("Android packaging or content checks failed.");

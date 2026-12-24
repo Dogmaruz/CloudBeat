@@ -59,7 +59,7 @@ namespace RadioArchipelago.Editor
                 if(section=="Licenses")
                 {
                     var names=scroll.content.GetComponentsInChildren<Button>().Select(b=>b.name).ToArray();
-                    Require(names.Length==10,"License count "+names.Length);
+                    Require(names.Length==11 && names.Contains("AboutLicense_DejaVuSerif"),"Unexpected license list: "+string.Join(", ",names));
                     foreach(var name in names)
                     {
                         Press(name);
