@@ -96,8 +96,8 @@ namespace RadioArchipelago.World
             bool low = quality == IslandQualityMode.Economy, rich = quality == IslandQualityMode.Rich;
             bool android = Application.platform == RuntimePlatform.Android;
             runtimePipeline.renderScale = rich ? 1f : low ? (android ? .75f : .8f) : (android ? .82f : .9f);
-            // Island shaders sample depth, but none sample the opaque color copy.
-            if (Application.isMobilePlatform) runtimePipeline.supportsCameraOpaqueTexture = false;
+            // Keep the pipeline's original resolve path for transparent portraits.
+            // Only the gameplay camera can omit the extra colour copy.
             runtimePipeline.msaaSampleCount = rich ? 4 : 2;
             runtimePipeline.mainLightShadowmapResolution = low ? 1024 : 2048;
             runtimePipeline.shadowCascadeCount = rich ? 4 : low ? 1 : 2;
@@ -122,6 +122,8 @@ namespace RadioArchipelago.World
         private void ApplyEffects()
         {
             if (controller == null || controller.Progression == null) return;
+            if (Application.isMobilePlatform && cameraData != null && cameraData.requiresColorTexture)
+                cameraData.requiresColorTexture = false;
             bool show=controller.Progression.State.settings.postProcessing;
             bool cameraEffects=show && !controller.MenuWorldHidden;
             if (cameraData != null && cameraData.renderPostProcessing!=cameraEffects) cameraData.renderPostProcessing=cameraEffects;
