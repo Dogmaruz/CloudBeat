@@ -151,12 +151,15 @@ namespace RadioArchipelago.UI
         sealed class CachedAds : ICloudAdNetwork
         {
             public bool uplink=true;
+            public bool confirmReward;
             public int shows;
             public bool IsOnline() => CloudAdRoute.HasInternet(true,true,uplink);
             public bool TryShow(bool rewarded, Action<CloudAdResult> finished)
             {
                 shows++;
-                finished(CloudAdResult.Dismissed);
+                var result=rewarded && confirmReward ? CloudAdResult.Rewarded : CloudAdResult.Dismissed;
+                finished(result);
+                if(result==CloudAdResult.Rewarded) finished(result);
                 return true;
             }
             public void Tick() { }
@@ -164,6 +167,7 @@ namespace RadioArchipelago.UI
         }
         readonly CachedAds ReviewNetwork=new CachedAds();
         public void SetReviewUplink(bool value) => ReviewNetwork.uplink=value;
+        public void SetReviewReward(bool value) => ReviewNetwork.confirmReward=value;
         public int ReviewNetworkShows => ReviewNetwork.shows;
     }
 #endif

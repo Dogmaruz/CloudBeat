@@ -263,6 +263,34 @@ namespace RadioArchipelago.Editor
                 game.Progression.Gold==doubledWallet && !Visible("DoubleStarsButton"),
                 "Second ad or unexpected payment after the bonus.");
             Shot("NextAfterBonus");
+            // An online offer can be dismissed or confirmed. A duplicate
+            // confirmation must not pay twice, nor trigger an interstitial.
+            menu.SetReviewUplink(true);
+            for(int i=0;i<2;i++)
+            {
+                Require(menu.SelectSong(lumi) && game.PreviewTrack(lumi),"Cannot revisit the first island.");
+                yield return end;
+                finish=StarShopLiveReview.ReachResults(game,menu);
+                while(finish.MoveNext()) yield return finish.Current;
+                yield return end;
+                quote=game.CurrentReceipt;
+                int before=game.Progression.Gold;
+                bool earned=i==1;
+                menu.SetReviewReward(earned);
+                Require(quote!=null && quote.collectedCoins>0 && Visible("DoubleStarsButton"),"No online offer.");
+                Press("DoubleStarsButton");
+                yield return end;
+                CheckClosed();
+                int expected=before+(earned ? quote.collectedCoins : 0);
+                Require(quote.doubled==earned && game.Progression.Gold==expected &&
+                    quote.totalGold==quote.collectedCoins*(earned ? 2 : 1) &&
+                    Visible("DoubleStarsButton")==!earned,"Incorrect network bonus.");
+                Press("NextTrackButton");
+                yield return end;
+                CheckClosed();
+                Require(menu.ReviewNetworkShows==2+i && game.Phase==RunPhase.Menu &&
+                    game.Selected.id=="TikoTa" && game.Progression.Gold==expected,"Unexpected ad after online bonus.");
+            }
         }
     }
 }
