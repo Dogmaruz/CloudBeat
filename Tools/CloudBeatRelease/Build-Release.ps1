@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-Build and verify a local offline APK in an isolated Unity project. No store upload.
+Build and verify a signed Cloud Beat APK with production Yandex placements. No store upload.
 .DESCRIPTION
 Supply public configuration from New-Publication.ps1. Enter credentials only
 in the interactive terminal. Never pass passwords in the command line.
@@ -21,6 +21,8 @@ $ErrorActionPreference='Stop'
 $repo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).ProviderPath
 $project=Join-Path $repo 'CloudBeat'
 $unity=Join-Path $env:LOCALAPPDATA 'Unity/Editors/6000.5.5f1/Editor/Unity.exe'
+$stageAds=Join-Path $PSScriptRoot 'Enable-CloudBeatAds.ps1'
+if(!(Test-Path -LiteralPath $stageAds -PathType Leaf)){throw 'Missing Yandex SDK staging script'}
 $settings=Get-Content -LiteralPath "$project/ProjectSettings/ProjectSettings.asset" -Raw
 if($settings -notmatch '(?m)^  bundleVersion: (\d+\.\d+\.\d+)\s*$'){throw 'Invalid Unity version name'}
 $version=$Matches[1]
@@ -72,6 +74,10 @@ $text=[IO.File]::ReadAllText($copySettings)
 if([regex]::Matches($text,'(?m)^  AndroidBundleVersionCode: \d+').Count -ne 1){throw 'Missing Android version code'}
 [IO.File]::WriteAllText($copySettings,($text -replace '(?m)^  AndroidBundleVersionCode: \d+', "  AndroidBundleVersionCode: $VersionCode"))
 $publisher | ConvertTo-Json | Set-Content -LiteralPath "$work/Assets/Resources/CloudBeat/Legal/Publisher.json" -Encoding utf8
+$ads=& $stageAds -ProjectPath $work -Mode Release
+if($ads.AndroidDefine -cne 'CLOUDBEAT_YANDEX_RELEASE' -or $ads.Sdk -cne '8.7.0'){
+    throw 'Release requires the pinned Yandex SDK and production ad mode'
+}
 $info=[Diagnostics.ProcessStartInfo]::new($unity)
 $info.WorkingDirectory=$work
 $info.UseShellExecute=$false
@@ -80,6 +86,7 @@ $info.WindowStyle=[Diagnostics.ProcessWindowStyle]::Hidden
 foreach($arg in '-batchmode','-nographics','-quit','-projectPath',$work,'-buildTarget','Android','-executeMethod',
     'RadioArchipelago.Editor.CloudBeatBuild.ReleaseAndroid','-logFile',"$work/Release.log"){ $info.ArgumentList.Add($arg) }
 $info.Environment['CLOUDBEAT_ISOLATED_BUILD']='1'
+$info.Environment['JAVA_TOOL_OPTIONS']=("$env:JAVA_TOOL_OPTIONS -Dorg.gradle.daemon=false").Trim()
 $info.Environment['CLOUDBEAT_LAST_CODE']=[string]$LastVersionCode
 $info.Environment['CLOUDBEAT_KEYSTORE']=$key.FullName
 $info.Environment['CLOUDBEAT_ALIAS']=$KeyAlias
