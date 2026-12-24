@@ -26,7 +26,8 @@ namespace RadioArchipelago.Editor
         static int LanguageWidth=>SessionState.GetInt(Key+".language",0);
         static bool HoldReview=>SessionState.GetBool(Key+".holds",false);
         static bool HouseReview=>SessionState.GetBool(Key+".house",false);
-        static string Folder=>"Library/RadioArchipelago/"+(HouseReview?"HouseAds":HoldReview?"HoldGuides":LanguageWidth>0?"Language"+LanguageWidth:
+        static bool ClearanceReview=>SessionState.GetBool(Key+".clearance",false);
+        static string Folder=>"Library/RadioArchipelago/"+(ClearanceReview?"PadClearance":HouseReview?"HouseAds":HoldReview?"HoldGuides":LanguageWidth>0?"Language"+LanguageWidth:
             StoreWidth>0?"Store"+StoreWidth:LightingReview?"CourierLight":"MobileLaunch");
         const string Guide="DancingCatsClone.v1.howToPlaySeen";
         [Serializable] sealed class Slot { public string key; public bool had; public int value; }
@@ -70,7 +71,8 @@ namespace RadioArchipelago.Editor
         public static void BeginLanguage(bool small)=>Begin(false,0,small?320:590);
         public static void BeginHoldGuides()=>Begin(false,holds:true);
         public static void BeginHouseAds()=>Begin(false,house:true);
-        static void Begin(bool lighting,int storeWidth=0,int languageWidth=0,bool holds=false,bool house=false)
+        public static void BeginClearance()=>Begin(false,clearance:true);
+        static void Begin(bool lighting,int storeWidth=0,int languageWidth=0,bool holds=false,bool house=false,bool clearance=false)
         {
             Require(Clean && !Active && !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling &&
                 !EditorApplication.isUpdating && !SessionState.GetBool("RadioArchipelago.EditorReview.viewCaptured",false),
@@ -83,6 +85,7 @@ namespace RadioArchipelago.Editor
             var backup=new Backup {had=PlayerPrefs.HasKey(PlayerJourney.SaveKey),profile=PlayerPrefs.GetString(PlayerJourney.SaveKey,""),
                 slots=keys.Distinct().Select(k=>new Slot{key=k,had=PlayerPrefs.HasKey(k),value=PlayerPrefs.GetInt(k)}).ToArray()};
             SessionState.SetBool(Key+".light",lighting);
+            SessionState.SetBool(Key+".clearance",clearance);
             SessionState.SetBool(Key+".holds",holds);
             SessionState.SetBool(Key+".house",house);
             SessionState.SetBool("CloudBeat.QA.HouseAds",house);
@@ -90,6 +93,7 @@ namespace RadioArchipelago.Editor
             SessionState.SetInt(Key+".language",languageWidth);
             Directory.CreateDirectory(Folder);
             cached=new Report();
+            if(clearance) cached.scope="Live island plant geometry against pad tops, including landing dip and moving lanes. NoriNo source 56 replay.";
             if(house) cached.scope="Offline house ads in mobile Play Mode. Early close, one revive, second miss, normal island completion and transition.";
             if(holds) cached.scope="LumiLai mobile run past the short and curved holds, scripted steering and virtual song clock.";
             if(lighting) cached.scope="Live mobile menu, workshop and shaded and sunny island views. Scripted steering, virtual song clock.";
@@ -105,7 +109,7 @@ namespace RadioArchipelago.Editor
             {
                 if(languageWidth>0) RadioEditorValidation.SelectGameViewSize(languageWidth,languageWidth==320?568:1280);
                 else if(storeWidth>0) RadioEditorValidation.SelectGameViewSize(storeWidth,storeWidth==320?568:1920);
-                else if(lighting || holds) RadioEditorValidation.SelectGameViewSize(590,1280);
+                else if(lighting || holds || clearance) RadioEditorValidation.SelectGameViewSize(590,1280);
                 else RadioEditorValidation.SelectGameViewSize(540,960);
                 foreach(var slot in backup.slots) PlayerPrefs.DeleteKey(slot.key);
                 // Cover both first run (no preference) and launch with an existing choice.
@@ -152,7 +156,7 @@ namespace RadioArchipelago.Editor
                 var game=Object.FindAnyObjectByType<IslandRun>();
                 if(!game || game.Phase!=RunPhase.Menu || game.Presenter is not RadioMenuPresenter menu || !menu.UICanvas)return;
                 SessionState.SetBool(Key+".started",true);
-                menu.StartCoroutine(Guard(HouseReview?CheckHouseAds(game,menu):HoldReview?CheckHoldGuides(game,menu):LanguageWidth>0?CheckLanguages(game,menu):
+                menu.StartCoroutine(Guard(ClearanceReview?CheckClearance(game,menu):HouseReview?CheckHouseAds(game,menu):HoldReview?CheckHoldGuides(game,menu):LanguageWidth>0?CheckLanguages(game,menu):
                     StoreWidth>0?CheckStore(game,menu):LightingReview?CheckLighting(game,menu):Exercise(game,menu)));
             }
             catch(Exception e){Fail(e.ToString());Stop();}

@@ -73,7 +73,9 @@ namespace RadioArchipelago.World
             if(reader.ReadInt32()!=1 || Mathf.Abs(reader.ReadSingle()-route.Length)>.05f) return;
             int count=reader.ReadInt32();
             if(count<1 || stream.Length!=12+21L*count) return;
-            float lane=definition.LateralLimit*definition.LateralScale + .65f;
+            // A Follow platform can travel farther than the authored landing lanes.
+            float lane=Mathf.Max(definition.LateralLimit,CloudBeat.Game.JumpPhysics.HorizontalLimit)
+                *definition.LateralScale + IslandSupportSpacing.NativeJumpRadius;
             for(int i=0;i<count;i++)
             {
                 float station=reader.ReadSingle();
