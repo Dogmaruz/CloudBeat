@@ -209,6 +209,7 @@ namespace RadioArchipelago.World
             internal IslandHoldSurface styledSpan;
             internal IslandRadioHoldTracer radioTracer;
             internal MeshRenderer radioRenderer;
+            internal List<(float z, MeshRenderer view)> holdGuides;
             internal RideStarView[] rideStars;
             internal Vector3 drawnPosition;
             internal float drawnRadius;
@@ -530,6 +531,7 @@ namespace RadioArchipelago.World
                         (source.element.id != 10 || definition.LateralScale == 1), styledSpan = styled,
                     radioTracer = radioTracer, radioRenderer = radioRenderer };
                 proxies.Add(proxy); proxyBySource[source] = proxy;
+                if (styled != null) AddHoldGuides(proxy);
                 if (source.GlideStars != null)
                 {
                     proxy.rideStars = new RideStarView[source.GlideStars.Count];
@@ -990,6 +992,52 @@ namespace RadioArchipelago.World
             courierMotion = null;
         }
 
+        // Subdivide the empty space between existing musical hits. Never add
+        // chart notes, colliders, hit emitters or entries to the scoring list.
+        private void AddHoldGuides(TileProxy proxy)
+        {
+            const float maxGap = 2f;
+            var ticks = proxy.source.segment.holdTicks;
+            if (ticks == null) return;
+            float previous = proxy.start;
+            Transform point = null;
+            foreach (var tick in ticks)
+            {
+                if (tick.z <= previous + .01f) continue;
+                float distance = (tick.z - previous) * definition.DistanceScale;
+                int intervals = Mathf.CeilToInt(distance / maxGap);
+                for (int i = 1; i < intervals; i++)
+                {
+                    if (!point) point = PadEffects.GetHoldPointTemplate(proxy.source.gameObject).transform.Find("Point");
+                    float z = Mathf.Lerp(previous, tick.z, (float)i / intervals);
+                    var bead = new GameObject("Hold guide pearl");
+                    bead.transform.SetParent(proxy.view, false);
+                    bead.transform.localPosition = proxy.styledSpan.LocalSurfacePoint(z, y: point.localPosition.y);
+                    bead.transform.localScale = point.localScale * .84f;
+                    bead.AddComponent<MeshFilter>().sharedMesh = point.GetComponent<MeshFilter>().sharedMesh;
+                    var view = bead.AddComponent<MeshRenderer>();
+                    view.sharedMaterial = point.GetComponent<MeshRenderer>().sharedMaterial;
+                    view.shadowCastingMode = ShadowCastingMode.Off;
+                    view.receiveShadows = false;
+                    proxy.holdGuides ??= new List<(float, MeshRenderer)>(intervals - 1);
+                    proxy.holdGuides.Add((z, view));
+                }
+                previous = tick.z;
+            }
+        }
+
+        private static void ShowRemainingGuides(TileProxy proxy, float progress)
+        {
+            if (proxy.holdGuides == null) return;
+            // Derive visibility from position so a jump in time or a rewind
+            // to the start of the hold never leaves stale pearls on the track.
+            foreach (var (z, view) in proxy.holdGuides)
+            {
+                bool ahead = z > progress;
+                if (view.enabled != ahead) view.enabled = ahead;
+            }
+        }
+
         internal void RestartLap()
         {
             closeCamera.Reset();
@@ -1003,6 +1051,7 @@ namespace RadioArchipelago.World
                 proxy.scale=1;
                 proxy.styledSpan?.Advance(proxy.start);
                 proxy.radioTracer?.Advance(proxy.start);
+                ShowRemainingGuides(proxy, proxy.start);
                 if(proxy.rideStars==null) continue;
                 foreach(var star in proxy.rideStars) star.rise=0;
             }
@@ -1067,6 +1116,7 @@ namespace RadioArchipelago.World
                     {
                         proxy.styledSpan.Advance(position.z);
                         if (proxy.radioTracer != null) proxy.radioTracer.Advance(position.z);
+                        ShowRemainingGuides(proxy, position.z);
                     }
                     Vector3 scaleCorrection = proxy.styledSpan != null ?
                         (proxy.styledSpan.WorldCenter - proxy.spanOrigin) * (1 - proxy.scale) : Vector3.zero;

@@ -24,7 +24,8 @@ namespace RadioArchipelago.Editor
         static bool LightingReview=>SessionState.GetBool(Key+".light",false);
         static int StoreWidth=>SessionState.GetInt(Key+".store",0);
         static int LanguageWidth=>SessionState.GetInt(Key+".language",0);
-        static string Folder=>"Library/RadioArchipelago/"+(LanguageWidth>0?"Language"+LanguageWidth:
+        static bool HoldReview=>SessionState.GetBool(Key+".holds",false);
+        static string Folder=>"Library/RadioArchipelago/"+(HoldReview?"HoldGuides":LanguageWidth>0?"Language"+LanguageWidth:
             StoreWidth>0?"Store"+StoreWidth:LightingReview?"CourierLight":"MobileLaunch");
         const string Guide="DancingCatsClone.v1.howToPlaySeen";
         [Serializable] sealed class Slot { public string key; public bool had; public int value; }
@@ -66,7 +67,8 @@ namespace RadioArchipelago.Editor
         public static void BeginLighting()=>Begin(true);
         public static void BeginStore(bool small)=>Begin(false,small?320:1080);
         public static void BeginLanguage(bool small)=>Begin(false,0,small?320:590);
-        static void Begin(bool lighting,int storeWidth=0,int languageWidth=0)
+        public static void BeginHoldGuides()=>Begin(false,holds:true);
+        static void Begin(bool lighting,int storeWidth=0,int languageWidth=0,bool holds=false)
         {
             Require(Clean && !Active && !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling &&
                 !EditorApplication.isUpdating && !SessionState.GetBool("RadioArchipelago.EditorReview.viewCaptured",false),
@@ -79,10 +81,12 @@ namespace RadioArchipelago.Editor
             var backup=new Backup {had=PlayerPrefs.HasKey(PlayerJourney.SaveKey),profile=PlayerPrefs.GetString(PlayerJourney.SaveKey,""),
                 slots=keys.Distinct().Select(k=>new Slot{key=k,had=PlayerPrefs.HasKey(k),value=PlayerPrefs.GetInt(k)}).ToArray()};
             SessionState.SetBool(Key+".light",lighting);
+            SessionState.SetBool(Key+".holds",holds);
             SessionState.SetInt(Key+".store",storeWidth);
             SessionState.SetInt(Key+".language",languageWidth);
             Directory.CreateDirectory(Folder);
             cached=new Report();
+            if(holds) cached.scope="LumiLai mobile run past the short and curved holds, scripted steering and virtual song clock.";
             if(lighting) cached.scope="Live mobile menu, workshop and shaded and sunny island views. Scripted steering, virtual song clock.";
             if(languageWidth>0) cached.scope="Play Mode language switches, settings, menu, guide, wardrobe, game and results at width "+languageWidth;
             if(storeWidth>0) cached.scope="Offline store capture. Play Mode, isolated profile, actual menus and game, scripted input and selected jumps.";
@@ -96,7 +100,7 @@ namespace RadioArchipelago.Editor
             {
                 if(languageWidth>0) RadioEditorValidation.SelectGameViewSize(languageWidth,languageWidth==320?568:1280);
                 else if(storeWidth>0) RadioEditorValidation.SelectGameViewSize(storeWidth,storeWidth==320?568:1920);
-                else if(lighting) RadioEditorValidation.SelectGameViewSize(590,1280);
+                else if(lighting || holds) RadioEditorValidation.SelectGameViewSize(590,1280);
                 else RadioEditorValidation.SelectGameViewSize(540,960);
                 foreach(var slot in backup.slots) PlayerPrefs.DeleteKey(slot.key);
                 // Cover both first run (no preference) and launch with an existing choice.
@@ -143,7 +147,7 @@ namespace RadioArchipelago.Editor
                 var game=Object.FindAnyObjectByType<IslandRun>();
                 if(!game || game.Phase!=RunPhase.Menu || game.Presenter is not RadioMenuPresenter menu || !menu.UICanvas)return;
                 SessionState.SetBool(Key+".started",true);
-                menu.StartCoroutine(Guard(LanguageWidth>0?CheckLanguages(game,menu):
+                menu.StartCoroutine(Guard(HoldReview?CheckHoldGuides(game,menu):LanguageWidth>0?CheckLanguages(game,menu):
                     StoreWidth>0?CheckStore(game,menu):LightingReview?CheckLighting(game,menu):Exercise(game,menu)));
             }
             catch(Exception e){Fail(e.ToString());Stop();}

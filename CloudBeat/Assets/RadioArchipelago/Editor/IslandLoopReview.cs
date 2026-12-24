@@ -30,7 +30,7 @@ namespace RadioArchipelago.Editor
         {
             public string song;
             public int transitions, firstLandings, score;
-            public int holdPearls, glidePearls;
+            public int holdPearls, glidePearls, holds, holdsWithGuides, guidePearls;
             public bool passed;
             public float speed;
             public int frames;
@@ -227,6 +227,9 @@ namespace RadioArchipelago.Editor
                 Require(menu.SelectSong(song.catalogId),"Selection failed "+song.id);
                 game.BeginRun();
                 game.Music.Stop();
+                // Unity destroys the previous island's disabled proxies at frame end.
+                // Wait with the virtual song clock still parked at the start.
+                yield return end;
                 var stage=game.IslandStage;
                 var songMap=game.Map;
                 foreach(var tile in game.Tiles.Where(t=>t.element.id==9 || t.element.id==5))
@@ -241,6 +244,30 @@ namespace RadioArchipelago.Editor
                 Require(level.holdPearls==songMap.segments.Where(s=>s.kind=="Hold").Sum(s=>
                     (s.holdTicks??Array.Empty<HoldTick>()).Count(t=>t.z>s.z+.01f)) &&
                     level.glidePearls==songMap.elements.Count(e=>e.id==5),"Missing pearl on "+song.id);
+                var views=stage.transform.Find("Island stage world view/Route tile visual proxies");
+                var guides=views.GetComponentsInChildren<MeshRenderer>(true).Where(r=>r.name=="Hold guide pearl").ToArray();
+                foreach(var tile in game.Tiles.Where(t=>t.element.id==2 || t.element.id==3))
+                {
+                    level.holds++;
+                    float last=tile.initialZ;
+                    int count=0;
+                    foreach(var tick in tile.segment.holdTicks)
+                    {
+                        if(tick.z<=last+.01f) continue;
+                        count+=Mathf.CeilToInt((tick.z-last)*stage.Definition.DistanceScale/2f)-1;
+                        last=tick.z;
+                    }
+                    var parent=views.Find("Island "+tile.element.kind+" "+tile.element.sourceIndex);
+                    int actual=guides.Count(r=>r.transform.parent==parent);
+                    Require(parent && actual==count,
+                        $"Guide density on {song.id} / {tile.element.sourceIndex}: expected {count}, found {actual}, parent {parent}.");
+                    if(count>0) level.holdsWithGuides++;
+                    level.guidePearls+=count;
+                }
+                Require(level.guidePearls==guides.Length && guides.All(r=>r.enabled && r.sharedMaterial &&
+                    r.GetComponent<MeshFilter>().sharedMesh && !r.GetComponentInChildren<Collider>(true) &&
+                    !r.GetComponentInChildren<RhythmPad>(true) && !r.GetComponentInChildren<ParticleSystem>(true)),
+                    "Guide pearls must be purely visual on "+song.id);
                 var finish=game.Tiles.Single(t=>t.element.kind=="FinishJump");
                 var first=game.Tiles.First(t=>t.element.kind!="Start" && t.element.id<=4);
                 var exit=game.Tiles.FirstOrDefault(t=>t.element.id==10);
@@ -293,6 +320,7 @@ namespace RadioArchipelago.Editor
                         CheckActive();
                     }
                     level.transitions++;
+                    Require(guides.All(r=>r && r.enabled),"Guide pearls did not reset on lap "+game.LapNumber);
                     Require(game.LapNumber==lap+1 && covered && game.GameTime<.1,"Missed lap handoff.");
                     Require(badge.isActiveAndEnabled && badge.text=="Круг "+(lap+1)+" · "+tempos[lap] &&
                         !badge.isTextTruncated,"Wrong tempo on the first frame of the new lap.");

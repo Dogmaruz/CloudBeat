@@ -75,7 +75,7 @@ namespace RadioArchipelago.World
         public void Advance(float chartZ)
         {
             // The support is a whole ceramic object for its entire lifetime.
-            // Only the native translucent band and radio cursor show progress.
+            // Progress affects the inlay, cursor and guide pearls, not the mesh.
             progress = Mathf.Clamp(chartZ, start, end);
         }
 
@@ -106,12 +106,19 @@ namespace RadioArchipelago.World
             Put(contour * Layers + 2, 0, begin, 0); Put(contour * Layers + 3, 0, end, 0);
         }
 
-        private void Put(int index, float x, float z, float y)
+        // The middle of a curved hold can lie above or below the terrain.
+        // Use the same straight grade for the guide pearls and the ceramic top.
+        internal Vector3 LocalSurfacePoint(float z, float x = 0, float y = 0)
         {
             var frame = route.Evaluate(definition.StartDistance + z * definition.DistanceScale);
             var center = frame.Position;
             center.y = Mathf.LerpUnclamped(startHeight, endHeight, (z - start) / (end - start));
-            vertices[index] = center + frame.Right * (lane + x) + Vector3.up * (chartY + definition.TileElevation + y) - Pivot;
+            return center + frame.Right * (lane + x) + Vector3.up * (chartY + definition.TileElevation + y) - Pivot;
+        }
+
+        private void Put(int index, float x, float z, float y)
+        {
+            vertices[index] = LocalSurfacePoint(z, x, y);
             uv[index] = new Vector2(x / (radius * 2) + .5f, (z - start) / Mathf.Max(.01f, end - start));
         }
 
