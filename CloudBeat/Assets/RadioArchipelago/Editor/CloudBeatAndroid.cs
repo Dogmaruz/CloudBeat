@@ -70,22 +70,27 @@ namespace RadioArchipelago.Editor
             if(!(document.SelectSingleNode("/manifest/application") is XmlElement application))
                 throw new BuildFailedException("Missing launcher application in AndroidManifest.xml.");
             application.SetAttribute("allowBackup",Android,"false");
-            // Only the isolated demo variant may load test ads from the network.
+            // Both advertising variants set the age flag before SDK startup.
             var root=document.DocumentElement;
             root.SetAttribute("xmlns:tools",Tools);
             ConfigureEmbeddedAssets(path);
-#if CLOUDBEAT_YANDEX_DEMO
+#if CLOUDBEAT_YANDEX_DEMO || CLOUDBEAT_YANDEX_RELEASE
             foreach(var key in new[]{"com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION",
                 "@string/yandex_mobileads_age_restricted_user"})
             {
-                var meta=document.CreateElement("meta-data");
-                meta.SetAttribute("name",Android,key);
+                var meta=application.ChildNodes.OfType<XmlElement>().FirstOrDefault(n=>
+                    n.Name=="meta-data" && n.GetAttribute("name",Android)==key);
+                if(meta==null)
+                {
+                    meta=document.CreateElement("meta-data");
+                    meta.SetAttribute("name",Android,key);
+                    application.AppendChild(meta);
+                }
                 meta.SetAttribute("value",Android,key.StartsWith("@") ? "true" : "false");
-                application.AppendChild(meta);
             }
 #endif
             foreach(var permission in new[]{
-#if !CLOUDBEAT_YANDEX_DEMO
+#if !CLOUDBEAT_YANDEX_DEMO && !CLOUDBEAT_YANDEX_RELEASE
                 "android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE",
 #endif
                 "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",

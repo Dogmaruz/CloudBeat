@@ -1,4 +1,7 @@
-#if UNITY_ANDROID && CLOUDBEAT_YANDEX_DEMO && !UNITY_EDITOR
+#if CLOUDBEAT_YANDEX_DEMO && CLOUDBEAT_YANDEX_RELEASE
+#error Select exactly one Yandex ad mode.
+#endif
+#if UNITY_ANDROID && (CLOUDBEAT_YANDEX_DEMO || CLOUDBEAT_YANDEX_RELEASE) && !UNITY_EDITOR
 using System;
 using UnityEngine;
 using YandexMobileAds;
@@ -6,10 +9,16 @@ using YandexMobileAds.Base;
 
 namespace RadioArchipelago.UI
 {
-    // Only the isolated test build imports this SDK. No live ad unit IDs.
-    internal sealed class YandexTestAds : ICloudAdNetwork
+    // Both APKs have the same package name. Select placements at compile time.
+    internal sealed class CloudYandexAds : ICloudAdNetwork
     {
+#if CLOUDBEAT_YANDEX_RELEASE
+        const string Revive="R-M-20733122-2", Between="R-M-20733122-1";
+        const string LogPrefix="Cloud Beat Yandex release ";
+#else
         const string Revive="demo-rewarded-yandex", Between="demo-interstitial-yandex";
+        const string LogPrefix="Cloud Beat Yandex demo ";
+#endif
         const double Retry=30, Expire=45*60;
         RewardedAdLoader reviveLoader;
         InterstitialAdLoader transitionLoader;
@@ -21,7 +30,7 @@ namespace RadioArchipelago.UI
         float waiting;
         int dismissedFrame;
 
-        internal YandexTestAds()
+        internal CloudYandexAds()
         {
             try
             {
@@ -30,6 +39,10 @@ namespace RadioArchipelago.UI
                 YandexAds.SetAgeRestricted(true);
                 YandexAds.SetUserConsent(false);
                 YandexAds.SetLocationTracking(false);
+                // The Unity Lite bridge does not expose this Android SDK setting.
+                // Do not automatically report app sessions to AppMetrica via Ads.
+                using(var androidAds=new AndroidJavaClass("com.yandex.mobile.ads.common.YandexAds"))
+                    androidAds.CallStatic("setAppAdAnalyticsReporting",false);
                 reviveLoader=new RewardedAdLoader();
                 transitionLoader=new InterstitialAdLoader();
             }
@@ -83,10 +96,10 @@ namespace RadioArchipelago.UI
                     ad.OnAdDismissed+=Dismissed;
                     ad.OnAdFailedToShow+=Failed;
                     ad.OnRewarded+=Rewarded;
-                    Debug.Log("Cloud Beat Yandex demo revive ready");
+                    Debug.Log(LogPrefix+"revive ready");
                 },_=>{
                     loadReviveAt=Time.realtimeSinceStartupAsDouble+Retry;
-                    Debug.LogWarning("Cloud Beat Yandex demo revive unavailable, retrying in 30s");
+                    Debug.LogWarning(LogPrefix+"revive unavailable, retrying in 30s");
                 }); }
                 catch(Exception e) { loadReviveAt=now+Retry; Debug.LogWarning(e.Message); }
             }
@@ -101,10 +114,10 @@ namespace RadioArchipelago.UI
                     ad.OnAdShown+=Shown;
                     ad.OnAdDismissed+=Dismissed;
                     ad.OnAdFailedToShow+=Failed;
-                    Debug.Log("Cloud Beat Yandex demo transition ready");
+                    Debug.Log(LogPrefix+"transition ready");
                 },_=>{
                     loadTransitionAt=Time.realtimeSinceStartupAsDouble+Retry;
-                    Debug.LogWarning("Cloud Beat Yandex demo transition unavailable, retrying in 30s");
+                    Debug.LogWarning(LogPrefix+"transition unavailable, retrying in 30s");
                 }); }
                 catch(Exception e) { loadTransitionAt=now+Retry; Debug.LogWarning(e.Message); }
             }
@@ -129,7 +142,7 @@ namespace RadioArchipelago.UI
         {
             if(!Current(sender)) return;
             shown=true;
-            Debug.Log(forReward ? "Cloud Beat Yandex demo revive shown" : "Cloud Beat Yandex demo transition shown");
+            Debug.Log(forReward ? LogPrefix+"revive shown" : LogPrefix+"transition shown");
         }
         void Dismissed(object sender,EventArgs args)
         {
@@ -141,7 +154,7 @@ namespace RadioArchipelago.UI
         void Rewarded(object sender,Reward value) { if(forReward && Current(sender)) earned=true; }
         void Complete(CloudAdResult result)
         {
-            Debug.Log("Cloud Beat Yandex demo result: "+result);
+            Debug.Log(LogPrefix+"result: "+result);
             var cb=done;
             done=null;
             try { if(forReward) DropRevive(); else DropTransition(); }

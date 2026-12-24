@@ -1141,7 +1141,7 @@ namespace RadioArchipelago.UI
         {
             if(!initialized || canvas==null || safeArea==null) return;
             if(Screen.width!=lastWidth || Screen.height!=lastHeight || Screen.safeArea!=lastSafeArea) ApplySafeArea();
-#if UNITY_EDITOR || CLOUDBEAT_YANDEX_DEMO
+#if UNITY_EDITOR || CLOUDBEAT_YANDEX_DEMO || CLOUDBEAT_YANDEX_RELEASE
             if(ads is CloudAdBreaks adBreaks) adBreaks.Tick();
 #endif
             if(ads.IsShowing) return;

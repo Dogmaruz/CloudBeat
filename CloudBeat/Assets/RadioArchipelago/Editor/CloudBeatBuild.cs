@@ -87,8 +87,14 @@ namespace RadioArchipelago.Editor
 
         public static void ReleaseAndroid()
         {
+#if UNITY_ANDROID && CLOUDBEAT_YANDEX_RELEASE && !CLOUDBEAT_YANDEX_DEMO
             if(!Application.isBatchMode || Required("CLOUDBEAT_ISOLATED_BUILD")!="1")
                 throw new BuildFailedException("Run the release script in an isolated project copy.");
+            var folder=Directory.GetParent(Application.dataPath);
+            var marker=Path.Combine(folder.FullName,".cloudbeat-build");
+            if(!File.Exists(marker) || folder.Name!="CloudBeatRelease-"+File.ReadAllText(marker) ||
+               !File.Exists("Assets/Plugins/Android/yandex-ads-unity-plugin.aar"))
+                throw new BuildFailedException("Missing release staging marker or Yandex Android bridge.");
             var source=Resources.Load<TextAsset>(CloudBeatPublisher.ResourcePath);
             var owner=source ? JsonUtility.FromJson<CloudBeatPublisher>(source.text) : null;
             if(owner==null || string.IsNullOrWhiteSpace(owner.publisher) || !owner.TryGetPrivacyUri(out _) ||
@@ -122,11 +128,17 @@ namespace RadioArchipelago.Editor
                 PlayerSettings.Android.keystoreName="";
                 PlayerSettings.Android.useCustomKeystore=false;
             }
+#else
+            throw new BuildFailedException("Release requires the isolated production Yandex build.");
+#endif
         }
 
         static void BuildAndroid(string folder,string file)
         {
-#if CLOUDBEAT_YANDEX_DEMO
+#if CLOUDBEAT_YANDEX_RELEASE
+            if(folder!="Builds/CloudBeatRelease" || !PlayerSettings.Android.useCustomKeystore)
+                throw new BuildFailedException("Production ad units require the signed release workflow.");
+#elif CLOUDBEAT_YANDEX_DEMO
             if(folder!="Builds/CloudBeatTestAds")
                 throw new BuildFailedException("Demo ads may only be packaged in TestAdsAndroid.");
 #endif
@@ -137,7 +149,7 @@ namespace RadioArchipelago.Editor
                 PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android)!="com.dogmaruz.cloudbeat" ||
                 PlayerSettings.Android.targetArchitectures!=AndroidArchitecture.ARM64 ||
                 PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android)!=ScriptingImplementation.IL2CPP)
-                throw new BuildFailedException("Check the offline Android target and editor simulation mode.");
+                throw new BuildFailedException("Check the Android target and editor simulation mode.");
             string[] legal={"Publisher","Nunito","Manrope","DejaVuSerif","LiberationSans","Lucide","VContainer","UnityPackages","URP","RPcore","Burst","VisualScripting"};
             foreach(var name in legal)
             {

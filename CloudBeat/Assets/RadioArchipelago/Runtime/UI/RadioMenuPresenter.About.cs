@@ -47,7 +47,7 @@ namespace RadioArchipelago.UI
             var source=resources.Load<TextAsset>(CloudBeatPublisher.ResourcePath);
             aboutPublisher=source ? JsonUtility.FromJson<CloudBeatPublisher>(source.text) : new CloudBeatPublisher();
             var root=CreateScreen("About",L("Об игре","About"),
-                L("Ритм облаков  ·  Версия ","Cloud Beat  ·  Version ")+Application.version).transform;
+                L("Cloud Beat  ·  Версия ","Cloud Beat  ·  Version ")+Application.version).transform;
             root.SetSiblingIndex(navigation.transform.GetSiblingIndex());
             root.Find("Subtitle").name="AboutVersion";
             var paper=Panel("AboutPaper",root,new Vector2(.045f,.138f),new Vector2(.955f,.808f),Paper,true);
@@ -154,7 +154,7 @@ namespace RadioArchipelago.UI
             if(!string.IsNullOrWhiteSpace(aboutPublisher.supportEmail))
                 AboutText(L("Напишите нам по адресу\n","Email us at\n")+aboutPublisher.supportEmail,"SupportEmail");
             else
-                AboutText(L("После публикации игры взрослый сможет оставить отзыв в RuStore на странице «Ритм облаков».",
+                AboutText(L("После публикации игры взрослый сможет оставить отзыв в RuStore на странице Cloud Beat.",
                     "Once the game is available on RuStore, an adult can leave a review on the Cloud Beat page."));
             AboutHeading(L("Как сообщить об ошибке","How to report a problem"));
             AboutText(L("Укажите версию игры, модель устройства и название острова. Опишите, что произошло и как повторить ошибку.",
@@ -168,12 +168,23 @@ namespace RadioArchipelago.UI
             AboutHeading(L("Политика конфиденциальности","Privacy policy"));
             if(!string.IsNullOrWhiteSpace(aboutPublisher.publisher))
                 AboutText(L("Издатель — ","Published by ")+aboutPublisher.publisher);
+#if CLOUDBEAT_YANDEX_DEMO || CLOUDBEAT_YANDEX_RELEASE
+            AboutText(L("В Cloud Beat можно играть без интернета и регистрации. Игра бесплатная, в ней есть реклама. Покупок за деньги нет.",
+                "You can play Cloud Beat offline without an account. The game is free and includes ads. There are no real-money purchases."));
 #if CLOUDBEAT_YANDEX_DEMO
-            AboutText(L("Игра не требует регистрации. Покупок за деньги нет. В этой версии показывается тестовая реклама Яндекса между островами и по выбору игрока для возрождения. Без сети или доступного объявления показывается наша реклама другой игры.",
-                "No account or real-money purchases. This build shows Yandex test ads between islands and for optional revives. When an ad or network is unavailable, you may see a promotion for our other game."));
             AboutHeading(L("Тестовая реклама","Test ads"));
-            AboutText(L("Для загрузки и показа рекламы используются Yandex Mobile Ads и компоненты AppMetrica. Сервисы могут получать технические сведения о приложении, устройстве, подключении и событиях показа. Включён детский режим. Доступ к местоположению и рекламному идентификатору отключён.",
-                "Yandex Mobile Ads and AppMetrica components may process technical app, device, connection and ad event data. Age restrictions are enabled. Location and advertising ID access are disabled."));
+#else
+            AboutHeading(L("Реклама в игре","In-game ads"));
+#endif
+            AboutText(L("При переходе на следующий остров может появиться реклама. После падения в обычном режиме можно один раз за забег посмотреть рекламу, чтобы продолжить игру. Начать заново можно без просмотра.",
+                "An ad may appear when moving to the next island. In normal mode you can watch an ad to revive once per run. You can always restart without watching."));
+            AboutText(L("Игра может заранее загружать рекламу Яндекса, в том числе в меню. Если нет сети или объявление недоступно, игра может показать встроенную рекламу «Чародея затопленных руин».",
+                "The game may preload Yandex ads, including in the menu. If offline or an ad is unavailable, you may see a built-in promotion for Sorcerer of the Drowned Ruins."));
+            AboutHeading(L("Данные рекламы","Advertising data"));
+            AboutText(L("Для загрузки рекламы, учёта показов и оценки их эффективности Яндекс может получать через Yandex Mobile Ads и компоненты AppMetrica IP-адрес, технические сведения об устройстве, игре и подключении, данные о запросах, показах и нажатиях.",
+                "To deliver ads and measure their performance, Yandex may receive your IP address, technical details about the device, app and connection, and data about requests, views and taps through Yandex Mobile Ads and AppMetrica components."));
+            AboutText(L("Игра включает детский режим рекламной библиотеки и передаёт признак отсутствия согласия на персонализацию. Она не запрашивает разрешений Android на доступ к геопозиции и рекламному идентификатору.",
+                "The game enables the SDK’s child-directed settings and signals no consent to personalization. It does not request Android location or advertising ID permissions."));
 #else
             AboutText(L("Для игры не нужны регистрация, имя, дата рождения или адрес электронной почты. В этой версии нет рекламы и покупок за деньги.",
                 "You can play without registering or giving your name, date of birth or email address. This version has no ads or real-money purchases."));

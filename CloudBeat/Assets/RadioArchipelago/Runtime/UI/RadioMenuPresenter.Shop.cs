@@ -24,8 +24,8 @@ namespace RadioArchipelago.UI
             if (UnityEditor.SessionState.GetBool(RadioAdOverlay.SessionKey, false))
                 return RadioAdOverlay.Create(canvas,safeArea,displayFace,art,resources,game);
 #endif
-#if UNITY_ANDROID && CLOUDBEAT_YANDEX_DEMO && !UNITY_EDITOR
-            return new CloudAdBreaks(canvas,safeArea,font,game,English,new YandexTestAds());
+#if UNITY_ANDROID && (CLOUDBEAT_YANDEX_DEMO || CLOUDBEAT_YANDEX_RELEASE) && !UNITY_EDITOR
+            return new CloudAdBreaks(canvas,safeArea,font,game,English,new CloudYandexAds());
 #else
             return NoRadioAds.Instance;
 #endif
@@ -243,7 +243,7 @@ namespace RadioArchipelago.UI
             {
                 if(attempt!=game.AttemptId || !game.CanRevive) return;
                 if(earned) game.Revive();
-#if UNITY_EDITOR || CLOUDBEAT_YANDEX_DEMO
+#if UNITY_EDITOR || CLOUDBEAT_YANDEX_DEMO || CLOUDBEAT_YANDEX_RELEASE
                 else if(ads is CloudAdBreaks) game.AcceptFailure();
 #endif
             })) game.AcceptFailure();
@@ -252,7 +252,7 @@ namespace RadioArchipelago.UI
         private void AfterBreak(Action proceed,bool betweenIslands=false)
         {
             if(ads.IsShowing) return;
-#if UNITY_EDITOR || CLOUDBEAT_YANDEX_DEMO
+#if UNITY_EDITOR || CLOUDBEAT_YANDEX_DEMO || CLOUDBEAT_YANDEX_RELEASE
             if(ads is CloudAdBreaks && !betweenIslands) { proceed(); return; }
 #endif
             if(!ads.TryShowInterstitial(proceed)) proceed();
