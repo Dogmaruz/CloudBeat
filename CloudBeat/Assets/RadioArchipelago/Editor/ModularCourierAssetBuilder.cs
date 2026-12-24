@@ -221,7 +221,10 @@ namespace RadioArchipelago.Editor
                 ti.maxTextureSize=cat=="Hats"||cat=="Scarves"?1024:2048;ti.textureCompression=TextureImporterCompression.CompressedHQ;
                 foreach(string platform in new[]{"Android","iPhone"})
                 {
-                    var ps=ti.GetPlatformTextureSettings(platform);ps.overridden=true;ps.maxTextureSize=ti.maxTextureSize;
+                    var ps=ti.GetPlatformTextureSettings(platform);ps.overridden=true;
+                    // The roster keeps all outfits resident. Retain the colour maps
+                    // at full resolution and limit Android surface detail only.
+                    ps.maxTextureSize=platform=="Android" && file!="BaseColor.png" ? 1024 : ti.maxTextureSize;
                     ps.format=TextureImporterFormat.ASTC_6x6;ps.compressionQuality=100;ti.SetPlatformTextureSettings(ps);
                 }
                 ti.SaveAndReimport();

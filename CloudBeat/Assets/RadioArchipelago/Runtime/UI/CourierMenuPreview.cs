@@ -75,8 +75,11 @@ namespace RadioArchipelago.UI
             cameraObject.transform.localPosition = new Vector3(0, ViewHalfHeight * (1 - 2 * FootViewportY), 8);
             cameraObject.transform.localRotation = Quaternion.Euler(0,180,0);
             texture = new RenderTexture(640, 640, 24, RenderTextureFormat.ARGB32) {name="RadioCourierPreview", antiAliasing=2};
-            texture.Create();
-            previewCamera.targetTexture = texture;
+            if (isActiveAndEnabled || !Application.isMobilePlatform)
+            {
+                texture.Create();
+                previewCamera.targetTexture = texture;
+            }
             image.texture = texture;
             image.raycastTarget = portrait;
             if (portrait)
@@ -242,6 +245,11 @@ namespace RadioArchipelago.UI
         {
             if(rig != null) rig.SetActive(false);
             if(previewCamera != null) previewCamera.enabled=false;
+            if(Application.isMobilePlatform && texture && texture.IsCreated())
+            {
+                if(previewCamera) previewCamera.targetTexture=null;
+                texture.Release();
+            }
         }
         private void OnDestroy()
         {
