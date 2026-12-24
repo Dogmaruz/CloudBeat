@@ -16,14 +16,13 @@ namespace RadioArchipelago.Editor
         static readonly Encoding Utf8 = new UTF8Encoding(false);
 
         // A 108 dp adaptive layer shows only its central 72 dp at rest.
-        // Keep 68% (73.44 dp) for the approved square artwork, with a small
-        // bleed beyond the mask. Only the sky is exposed during launcher motion.
+        // Keep the entire headset and feet inside the launcher mask. Match the
+        // blue border of the artwork when parallax reveals the background.
         const string AdaptiveIcon = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <adaptive-icon xmlns:android=""http://schemas.android.com/apk/res/android"">
     <background>
         <shape android:shape=""rectangle"">
-            <gradient android:angle=""270"" android:startColor=""#0869AD""
-                      android:centerColor=""#14AED3"" android:endColor=""#B4DBF6"" />
+            <solid android:color=""#41BAFC"" />
         </shape>
     </background>
     <foreground>
