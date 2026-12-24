@@ -168,8 +168,16 @@ namespace RadioArchipelago.UI
             AboutHeading(L("Политика конфиденциальности","Privacy policy"));
             if(!string.IsNullOrWhiteSpace(aboutPublisher.publisher))
                 AboutText(L("Издатель — ","Published by ")+aboutPublisher.publisher);
+#if CLOUDBEAT_YANDEX_DEMO
+            AboutText(L("Игра не требует регистрации. Покупок за деньги нет. В этой версии показывается тестовая реклама Яндекса между островами и по выбору игрока для возрождения. Без сети или доступного объявления показывается наша реклама другой игры.",
+                "No account or real-money purchases. This build shows Yandex test ads between islands and for optional revives. When an ad or network is unavailable, you may see a promotion for our other game."));
+            AboutHeading(L("Тестовая реклама","Test ads"));
+            AboutText(L("Для загрузки и показа рекламы используются Yandex Mobile Ads и компоненты AppMetrica. Сервисы могут получать технические сведения о приложении, устройстве, подключении и событиях показа. Включён детский режим. Доступ к местоположению и рекламному идентификатору отключён.",
+                "Yandex Mobile Ads and AppMetrica components may process technical app, device, connection and ad event data. Age restrictions are enabled. Location and advertising ID access are disabled."));
+#else
             AboutText(L("Для игры не нужны регистрация, имя, дата рождения или адрес электронной почты. В этой версии нет рекламы и покупок за деньги.",
                 "You can play without registering or giving your name, date of birth or email address. This version has no ads or real-money purchases."));
+#endif
             AboutHeading(L("Что хранится на устройстве","What this device stores"));
             AboutText(L("Игра запоминает выбранную песню, героя, вещи, настройки и прохождение обучения. В профиле сохраняются попытки, результаты, открытые острова, звёзды и записи о наградах.",
                 "The game remembers your song, hero, items, settings and whether you finished the tutorial. Your profile stores attempts, scores, unlocked islands, stars and reward history."));

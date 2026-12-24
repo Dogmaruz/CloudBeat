@@ -25,7 +25,8 @@ namespace RadioArchipelago.Editor
         static int StoreWidth=>SessionState.GetInt(Key+".store",0);
         static int LanguageWidth=>SessionState.GetInt(Key+".language",0);
         static bool HoldReview=>SessionState.GetBool(Key+".holds",false);
-        static string Folder=>"Library/RadioArchipelago/"+(HoldReview?"HoldGuides":LanguageWidth>0?"Language"+LanguageWidth:
+        static bool HouseReview=>SessionState.GetBool(Key+".house",false);
+        static string Folder=>"Library/RadioArchipelago/"+(HouseReview?"HouseAds":HoldReview?"HoldGuides":LanguageWidth>0?"Language"+LanguageWidth:
             StoreWidth>0?"Store"+StoreWidth:LightingReview?"CourierLight":"MobileLaunch");
         const string Guide="DancingCatsClone.v1.howToPlaySeen";
         [Serializable] sealed class Slot { public string key; public bool had; public int value; }
@@ -68,7 +69,8 @@ namespace RadioArchipelago.Editor
         public static void BeginStore(bool small)=>Begin(false,small?320:1080);
         public static void BeginLanguage(bool small)=>Begin(false,0,small?320:590);
         public static void BeginHoldGuides()=>Begin(false,holds:true);
-        static void Begin(bool lighting,int storeWidth=0,int languageWidth=0,bool holds=false)
+        public static void BeginHouseAds()=>Begin(false,house:true);
+        static void Begin(bool lighting,int storeWidth=0,int languageWidth=0,bool holds=false,bool house=false)
         {
             Require(Clean && !Active && !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling &&
                 !EditorApplication.isUpdating && !SessionState.GetBool("RadioArchipelago.EditorReview.viewCaptured",false),
@@ -82,10 +84,13 @@ namespace RadioArchipelago.Editor
                 slots=keys.Distinct().Select(k=>new Slot{key=k,had=PlayerPrefs.HasKey(k),value=PlayerPrefs.GetInt(k)}).ToArray()};
             SessionState.SetBool(Key+".light",lighting);
             SessionState.SetBool(Key+".holds",holds);
+            SessionState.SetBool(Key+".house",house);
+            SessionState.SetBool("CloudBeat.QA.HouseAds",house);
             SessionState.SetInt(Key+".store",storeWidth);
             SessionState.SetInt(Key+".language",languageWidth);
             Directory.CreateDirectory(Folder);
             cached=new Report();
+            if(house) cached.scope="Offline house ads in mobile Play Mode. Early close, one revive, second miss, normal island completion and transition.";
             if(holds) cached.scope="LumiLai mobile run past the short and curved holds, scripted steering and virtual song clock.";
             if(lighting) cached.scope="Live mobile menu, workshop and shaded and sunny island views. Scripted steering, virtual song clock.";
             if(languageWidth>0) cached.scope="Play Mode language switches, settings, menu, guide, wardrobe, game and results at width "+languageWidth;
@@ -147,7 +152,7 @@ namespace RadioArchipelago.Editor
                 var game=Object.FindAnyObjectByType<IslandRun>();
                 if(!game || game.Phase!=RunPhase.Menu || game.Presenter is not RadioMenuPresenter menu || !menu.UICanvas)return;
                 SessionState.SetBool(Key+".started",true);
-                menu.StartCoroutine(Guard(HoldReview?CheckHoldGuides(game,menu):LanguageWidth>0?CheckLanguages(game,menu):
+                menu.StartCoroutine(Guard(HouseReview?CheckHouseAds(game,menu):HoldReview?CheckHoldGuides(game,menu):LanguageWidth>0?CheckLanguages(game,menu):
                     StoreWidth>0?CheckStore(game,menu):LightingReview?CheckLighting(game,menu):Exercise(game,menu)));
             }
             catch(Exception e){Fail(e.ToString());Stop();}
@@ -251,6 +256,7 @@ namespace RadioArchipelago.Editor
         static void Quit(){if(Active) RestorePrefs();}
         static void RestorePrefs()
         {
+            SessionState.SetBool("CloudBeat.QA.HouseAds",false);
             var b=Saved;
             if(b.had)PlayerPrefs.SetString(PlayerJourney.SaveKey,b.profile);
             else PlayerPrefs.DeleteKey(PlayerJourney.SaveKey);

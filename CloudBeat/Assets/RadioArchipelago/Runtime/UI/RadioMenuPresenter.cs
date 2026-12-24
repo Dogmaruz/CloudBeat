@@ -1063,7 +1063,7 @@ namespace RadioArchipelago.UI
             if(game.Phase!=RunPhase.Results) return;
             if(CampaignComplete) AfterBreak(()=>{ GoHome(); Navigate("Atlas"); });
             else if(game.Endless) AfterBreak(()=>{ GoHome(); Navigate("Songs"); });
-            else if(game.WinSequence && NextIsland!=null) AfterBreak(()=>SelectNextSong());
+            else if(game.WinSequence && NextIsland!=null) AfterBreak(()=>SelectNextSong(),betweenIslands:true);
         }
 
         private void RefreshOverlay(bool suppressBonus=false)
@@ -1141,6 +1141,9 @@ namespace RadioArchipelago.UI
         {
             if(!initialized || canvas==null || safeArea==null) return;
             if(Screen.width!=lastWidth || Screen.height!=lastHeight || Screen.safeArea!=lastSafeArea) ApplySafeArea();
+#if UNITY_EDITOR || CLOUDBEAT_YANDEX_DEMO
+            if(ads is CloudAdBreaks adBreaks) adBreaks.Tick();
+#endif
             if(ads.IsShowing) return;
             if(mixPending && Time.unscaledTime>=nextMixCommit) CommitMix();
             if(dailyAd && game.Phase==RunPhase.Menu && view=="Workshop" && Time.unscaledTime>=nextGiftCheck)

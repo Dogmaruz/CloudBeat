@@ -45,6 +45,7 @@ namespace CloudBeat.Game.Editor
                 switch (action)
                 {
                     case "mobile-playtest": RadioArchipelago.Editor.MobileLaunchReview.Begin(); break;
+                    case "house-ads": RadioArchipelago.Editor.MobileLaunchReview.BeginHouseAds(); break;
                     case "hold-guides": RadioArchipelago.Editor.MobileLaunchReview.BeginHoldGuides(); break;
                     case "language-small": RadioArchipelago.Editor.MobileLaunchReview.BeginLanguage(true); break;
                     case "language-review": RadioArchipelago.Editor.MobileLaunchReview.BeginLanguage(false); break;

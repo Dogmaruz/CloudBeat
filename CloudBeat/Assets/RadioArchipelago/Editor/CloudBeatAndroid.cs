@@ -55,11 +55,26 @@ namespace RadioArchipelago.Editor
             if(!(document.SelectSingleNode("/manifest/application") is XmlElement application))
                 throw new BuildFailedException("Missing launcher application in AndroidManifest.xml.");
             application.SetAttribute("allowBackup",Android,"false");
-            // Offline builds must stay offline even if unityLibrary requests network access.
+            // Only the isolated demo variant may load test ads from the network.
             var root=document.DocumentElement;
             root.SetAttribute("xmlns:tools",Tools);
-            foreach(var permission in new[]{"android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE",
-                "com.google.android.gms.permission.AD_ID"})
+#if CLOUDBEAT_YANDEX_DEMO
+            foreach(var key in new[]{"com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION",
+                "@string/yandex_mobileads_age_restricted_user"})
+            {
+                var meta=document.CreateElement("meta-data");
+                meta.SetAttribute("name",Android,key);
+                meta.SetAttribute("value",Android,key.StartsWith("@") ? "true" : "false");
+                application.AppendChild(meta);
+            }
+#endif
+            foreach(var permission in new[]{
+#if !CLOUDBEAT_YANDEX_DEMO
+                "android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE",
+#endif
+                "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+                "com.google.android.gms.permission.AD_ID","android.permission.ACCESS_COARSE_LOCATION",
+                "android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_BACKGROUND_LOCATION"})
             {
                 var item=root.ChildNodes.OfType<XmlElement>().FirstOrDefault(n=>n.Name=="uses-permission" &&
                     n.GetAttribute("name",Android)==permission);

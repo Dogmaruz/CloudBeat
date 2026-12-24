@@ -483,7 +483,7 @@ namespace RadioArchipelago.Editor
 
         // As in the separate finish review, one seek onto a real jump. All later
         // pickups, the result and the reward ledger stay under gameplay control.
-        static IEnumerator ReachResults(IslandRun game,RadioMenuPresenter menu)
+        internal static IEnumerator ReachResults(IslandRun game,RadioMenuPresenter menu)
         {
             FieldInfo Field(string name)=>typeof(IslandRun).GetField(name,BindingFlags.NonPublic|BindingFlags.Instance);
             var clockField=Field("_songClock");
@@ -515,7 +515,7 @@ namespace RadioArchipelago.Editor
                 for(int frame=0;frame<480 && game.Phase==RunPhase.Playing;frame++)
                 {
                     yield return End;
-                    if(game.WinSequence && game.Phase==RunPhase.Playing && !Current.winSavedDuringDance)
+                    if(Active && game.WinSequence && game.Phase==RunPhase.Playing && !Current.winSavedDuringDance)
                     {
                         var store=new PlayerPrefsProfileStore();
                         var during=PlayerJourney.FromJson(game.Progression.Config,store.Read(),

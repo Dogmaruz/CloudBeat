@@ -65,6 +65,19 @@ namespace RadioArchipelago.Editor
             BuildAndroid("Builds/CloudBeatPreview","CloudBeat-preview.apk");
         }
 
+        public static void TestAdsAndroid()
+        {
+#if UNITY_ANDROID && CLOUDBEAT_YANDEX_DEMO
+            if(!Application.isBatchMode || !File.Exists(".cloudbeat-v7") ||
+               !File.Exists("Assets/Plugins/Android/yandex-ads-unity-plugin.aar"))
+                throw new BuildFailedException("Use the isolated Yandex demo build.");
+            PlayerSettings.Android.useCustomKeystore=false;
+            BuildAndroid("Builds/CloudBeatTestAds","CloudBeat-test-ads.apk");
+#else
+            throw new BuildFailedException("Run Enable-YandexDemo.ps1 in the isolated copy first.");
+#endif
+        }
+
         static string Required(string name)
         {
             string value=Environment.GetEnvironmentVariable(name);
@@ -113,6 +126,10 @@ namespace RadioArchipelago.Editor
 
         static void BuildAndroid(string folder,string file)
         {
+#if CLOUDBEAT_YANDEX_DEMO
+            if(folder!="Builds/CloudBeatTestAds")
+                throw new BuildFailedException("Demo ads may only be packaged in TestAdsAndroid.");
+#endif
             if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)throw new BuildFailedException("Use -buildTarget Android.");
             if (PlayerSettings.SplashScreen.show) throw new BuildFailedException("Unity startup screen must be off.");
             Check();
