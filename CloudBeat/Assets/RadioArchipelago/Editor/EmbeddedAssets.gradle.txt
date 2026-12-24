@@ -1,0 +1,61 @@
+// Cloud Beat ships a single APK. Unity 6000.5.5f1 still probes Play Asset
+// Delivery at startup, even with no asset packs. Skip only that optional
+// initialization in the Android build output. Unity's normal no-PAD path
+// keeps its manager null and loads the data included in the APK.
+import com.android.build.api.instrumentation.*
+import org.objectweb.asm.*
+import org.objectweb.asm.tree.*
+import groovy.transform.CompileStatic
+
+@CompileStatic
+abstract class CloudBeatEmbeddedAssets implements AsmClassVisitorFactory<InstrumentationParameters.None> {
+    boolean isInstrumentable(ClassData data) {
+        return data.className == 'com.unity3d.player.PlayAssetDeliveryUnityWrapper'
+    }
+
+    ClassVisitor createClassVisitor(ClassContext context, ClassVisitor next) {
+        return new EmbeddedAssetsVisitor(next)
+    }
+}
+
+@CompileStatic
+class EmbeddedAssetsVisitor extends ClassNode {
+    private final ClassVisitor output
+
+    EmbeddedAssetsVisitor(ClassVisitor next) {
+        super(Opcodes.ASM9)
+        output = next
+    }
+
+    @Override void visitEnd() {
+        super.visitEnd()
+        MethodNode init = methods.find { MethodNode m ->
+            m.name == '<init>' && m.desc == '(Lcom/unity3d/player/UnityPlayer;Landroid/content/Context;)V'
+        }
+        // Keep the entire constructor prologue, including the duplicate-instance
+        // guard. The protected region starts at an empty stack, after that guard.
+        TryCatchBlockNode probe = init?.tryCatchBlocks?.find { TryCatchBlockNode t ->
+            t.type == 'java/lang/ClassNotFoundException'
+        }
+        AbstractInsnNode guard = probe?.start?.previous
+        while (guard != null && guard.opcode < 0) guard = guard.previous
+        boolean matched = false
+        if (probe && guard?.opcode == Opcodes.IFNONNULL) {
+            for (AbstractInsnNode n = probe.start; n != null && n != probe.end; n = n.next) {
+                if (n instanceof LdcInsnNode && n.cst == 'com.google.android.play.core.assetpacks.AssetPackManager') {
+                    matched = true
+                }
+            }
+        }
+        if (!matched) throw new GradleException('Review Unity asset pack startup before building Cloud Beat.')
+        init.instructions.insertBefore(probe.start, new InsnNode(Opcodes.RETURN))
+        accept(output)
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.instrumentation.transformClassesWith(CloudBeatEmbeddedAssets, InstrumentationScope.ALL) {}
+        variant.instrumentation.setAsmFramesComputationMode(FramesComputationMode.COMPUTE_FRAMES_FOR_INSTRUMENTED_CLASSES)
+    }
+}

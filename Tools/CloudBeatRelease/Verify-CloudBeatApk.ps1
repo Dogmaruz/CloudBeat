@@ -181,7 +181,7 @@ function Get-CloudBeatDexDefinitions([IO.Compression.ZipArchiveEntry] $Entry) {
         if ($end -le $start -or $data[$start] -ne 76 -or $data[$end-1] -ne 59) { throw 'Повреждён дескриптор класса DEX' }
         $name = [Text.Encoding]::ASCII.GetString($data,$start+1,$end-$start-2)
         if ($name -cin @('com/google/android/play/core/assetpacks/AssetPackManager',
-                'com/google/android/play/core/assetpacks/AssetPackManagerFactory','com/google/android/gms/tasks/Task')) {
+                'com/google/android/play/core/assetpacks/AssetPackManagerFactory','com/unity3d/player/PlayAssetDeliveryUnityWrapper')) {
             $startupClasses.Add($name.Substring($name.LastIndexOf('/')+1))
         }
         if ($name -ceq 'com/yandex/mobile/ads/common/YandexAds') { $yandex = $true }
@@ -192,8 +192,12 @@ function Get-CloudBeatDexDefinitions([IO.Compression.ZipArchiveEntry] $Entry) {
             [void]$other.Add($Matches[1].Replace('/','.'))
         }
     }
+    # Unity's optional ClassLoader lookup uses a dotted string. Normal symbolic
+    # type references have slashes and are harmless when the manager is absent.
+    $probe = [Text.Encoding]::ASCII.GetString($data).Contains('com.google.android.play.core.assetpacks.AssetPackManager')
     return [pscustomobject]@{
         file = $Entry.FullName
+        assetPackProbe = $probe
         classDefinitions = $classes
         startupClasses = $startupClasses.ToArray()
         yandex = $yandex
@@ -244,6 +248,7 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
     }
     $metadataCount = 0
     $startup = @()
+    $externalProbe = $false
     $checked = 0
     $zip = [IO.Compression.ZipFile]::OpenRead($Path)
     try {
@@ -265,7 +270,10 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
             $rootDex = $entry.FullName -cmatch '^classes(?:[2-9]|[1-9][0-9]+)?\.dex$'
             if ($rootDex -or ($TestAds -and $dex)) {
                 $definitions = Get-CloudBeatDexDefinitions $entry
-                if ($rootDex) { $startup += $definitions.startupClasses }
+                if ($rootDex) {
+                    $startup += $definitions.startupClasses
+                    $externalProbe = $externalProbe -or $definitions.assetPackProbe
+                }
             }
             if ($TestAds -and $dex) {
                 $demo.dexFiles += $definitions
@@ -327,6 +335,7 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
         $scan = [ordered]@{
             abis = $abis
             unityStartupClasses = $startup
+            assetPackProbe = $externalProbe
             scannedEntries = $checked
             sdkMarkers = $markers
             optionalReferences = @($references | Sort-Object)
@@ -399,17 +408,10 @@ try {
         if ($actualPackage -cne $package) { "пакет $actualPackage вместо $package" }
         if ($code -ne $VersionCode) { "versionCode $code вместо $VersionCode" }
         if ($version -cne $VersionName) { "versionName $version вместо $VersionName" }
-        # Unity's optional lookup is also present in builds without the API.
-        # Only class definitions in launchable DEX files satisfy this check.
-        foreach ($type in 'AssetPackManager','AssetPackManagerFactory','Task') {
-            if ($type -cnotin $payload.unityStartupClasses) { "Нет класса $type для запуска Unity" }
-        }
-        foreach ($item in [regex]::Matches($manifest,'(?m)^[ \t]*E: (?:service|receiver)\b[^\r\n]*\r?\n((?:[ \t]*A:[^\r\n]*\r?\n)+)')) {
-            $attrs = $item.Groups[1].Value
-            if ($attrs -cmatch 'android:name[^=]*="com\.google\.android\.play\.core\.assetpacks\.' -and
-                (Get-CloudBeatBoolean $attrs 'exported' $true)) {
-                'Компонент загрузки ресурсов доступен другим приложениям'
-            }
+        # A standalone RuStore APK must load its own data without probing Play.
+        if ($payload.assetPackProbe -or ($payload.unityStartupClasses -join ',') -cne 'PlayAssetDeliveryUnityWrapper' -or
+            $manifest.Contains('com.google.android.play.core.assetpacks.')) {
+            'Проверьте автономную загрузку ресурсов Unity и отсутствие Play Asset Delivery в APK RuStore'
         }
         $expectedLabel = if ($Mode -eq 'Preview' -and $VersionCode -lt 4) { 'Ритм облаков' } else { 'Cloud Beat' }
         if ($label -cne $expectedLabel -or $defaultLabel -cne $expectedLabel) { "названия «$label» и «$defaultLabel» вместо «$expectedLabel»" }

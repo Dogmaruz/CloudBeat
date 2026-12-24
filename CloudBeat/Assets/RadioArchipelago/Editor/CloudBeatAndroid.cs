@@ -15,30 +15,19 @@ namespace RadioArchipelago.Editor
         const string Tools = "http://schemas.android.com/tools";
         static readonly Encoding Utf8 = new UTF8Encoding(false);
 
-        // Unity 6000.5.5f1 loads AssetPackManager by reflection on startup even
-        // for a single APK. Use the supported Java API, without splitting the
-        // build or enabling remote delivery of any Cloud Beat content.
-        static void IncludeAssetPackApi(string module, XmlElement application)
+        // Our RuStore APK includes every island and audio file. Keep Unity's
+        // built-in no-pack path and avoid querying another store on startup.
+        static void ConfigureEmbeddedAssets(string module)
         {
-            var gradle=Path.Combine(module,"build.gradle");
-            // 2.3 adds WorkManager, WAKE_LOCK and boot receivers for background delivery.
-            const string dependency="com.google.android.play:asset-delivery:2.2.2";
-            if(!File.ReadAllText(gradle).Contains(dependency))
-                File.AppendAllText(gradle,"\ndependencies { implementation '"+dependency+"' }\n",Utf8);
+            if(UnityEditor.EditorUserBuildSettings.buildAppBundle ||
+               UnityEditor.PlayerSettings.Android.splitApplicationBinary) return;
 
-            // The library looks up the extraction components during initialization.
-            // They are private to the app. No external delivery jobs are used.
-            const string service="com.google.android.play.core.assetpacks.AssetPackExtractionService";
-            var entry=application.ChildNodes.OfType<XmlElement>().FirstOrDefault(n=>
-                n.Name=="service" && n.GetAttribute("name",Android)==service);
-            if(entry==null)
-            {
-                entry=application.OwnerDocument.CreateElement("service");
-                entry.SetAttribute("name",Android,service);
-                application.AppendChild(entry);
-            }
-            entry.SetAttribute("exported",Android,"false");
-            entry.SetAttribute("replace",Tools,"android:exported");
+            var script=Path.Combine(UnityEngine.Application.dataPath,
+                "RadioArchipelago","Editor","EmbeddedAssets.gradle.txt");
+            var launcher=Path.GetFullPath(Path.Combine(module,"..","launcher","build.gradle"));
+            var rules=File.ReadAllText(script);
+            if(!File.ReadAllText(launcher).Contains(rules))
+                File.AppendAllText(launcher,"\n"+rules+"\n",Utf8);
         }
 
         // A 108 dp adaptive layer shows only its central 72 dp at rest.
@@ -84,7 +73,7 @@ namespace RadioArchipelago.Editor
             // Only the isolated demo variant may load test ads from the network.
             var root=document.DocumentElement;
             root.SetAttribute("xmlns:tools",Tools);
-            IncludeAssetPackApi(path,application);
+            ConfigureEmbeddedAssets(path);
 #if CLOUDBEAT_YANDEX_DEMO
             foreach(var key in new[]{"com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION",
                 "@string/yandex_mobileads_age_restricted_user"})
@@ -96,7 +85,6 @@ namespace RadioArchipelago.Editor
             }
 #endif
             foreach(var permission in new[]{
-                "android.permission.FOREGROUND_SERVICE","android.permission.FOREGROUND_SERVICE_DATA_SYNC",
 #if !CLOUDBEAT_YANDEX_DEMO
                 "android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE",
 #endif
