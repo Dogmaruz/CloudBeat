@@ -20,7 +20,8 @@ namespace RadioArchipelago.UI
         Material painting;
         Sprite corners;
         Action<bool> completed;
-        bool english, rewarded, paused, unfocused, disposed;
+        RewardPlacement? reward;
+        bool english, paused, unfocused, disposed;
         int previousSecond, skipFrame;
         float elapsed;
         Vector2 lastSize;
@@ -40,13 +41,13 @@ namespace RadioArchipelago.UI
             return view;
         }
 
-        public void Show(bool rewarded, Action<bool> onFinished)
+        public void Show(RewardPlacement? placement, Action<bool> onFinished)
         {
             if (disposed) throw new ObjectDisposedException(nameof(SorcererHouseAd));
             if (IsShowing) throw new InvalidOperationException("The house ad is already visible.");
             if (onFinished == null) throw new ArgumentNullException(nameof(onFinished));
             if (!content) Build();
-            this.rewarded = rewarded;
+            reward = placement;
             completed = onFinished;
             elapsed = 0;
             previousSecond = -1;
@@ -91,9 +92,12 @@ namespace RadioArchipelago.UI
             int seconds = Mathf.CeilToInt(Duration - elapsed);
             if (seconds == previousSecond) return;
             previousSecond = seconds;
-            timer.text = english
-                ? (rewarded ? $"Revive in {seconds}s" : $"Return in {seconds}s")
-                : (rewarded ? $"До возрождения {seconds} с" : $"Возврат через {seconds} с");
+            timer.text = reward switch
+            {
+                RewardPlacement.DoubleStars => english ? $"Double stars in {seconds}s" : $"До удвоения {seconds} с",
+                RewardPlacement.Revive => english ? $"Revive in {seconds}s" : $"До возрождения {seconds} с",
+                _ => english ? $"Return in {seconds}s" : $"Возврат через {seconds} с"
+            };
         }
 
         void Fit()

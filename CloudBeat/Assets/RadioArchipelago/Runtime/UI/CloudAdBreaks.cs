@@ -17,7 +17,9 @@ namespace RadioArchipelago.UI
         private readonly SorcererHouseAd house;
         private readonly ICloudAdNetwork network;
         private Action<bool> pending;
-        private bool disposed, reward, oldAudio, oldInput, oldRaycasts;
+        private bool disposed, oldAudio, oldInput, oldRaycasts;
+        private RewardPlacement? reward;
+        private string bonusAttempt;
         private float oldScale;
         private int request;
 
@@ -34,26 +36,39 @@ namespace RadioArchipelago.UI
         public bool IsShowing => pending!=null;
         public bool SupportsBanner => false;
         public void SetBannerVisible(bool visible) { }
-        public bool SupportsReward(RewardPlacement placement) => placement==RewardPlacement.Revive;
+        public bool SupportsReward(RewardPlacement placement) =>
+            placement==RewardPlacement.Revive || placement==RewardPlacement.DoubleStars;
         public bool IsRewardReady(RewardPlacement placement) => !disposed && SupportsReward(placement);
 
         public bool TryShowRewarded(RewardPlacement placement, Action<bool> finished)
         {
-            if(!IsRewardReady(placement) || !game.CanRevive) return false;
-            return Begin(true,finished);
+            if(!IsRewardReady(placement)) return false;
+            if(placement==RewardPlacement.Revive && !game.CanRevive) return false;
+            if(placement==RewardPlacement.DoubleStars)
+            {
+                var receipt=game.CurrentReceipt;
+                if(game.Phase!=RunPhase.Results || game.Endless || !game.WinSequence || receipt==null ||
+                   !receipt.islandReward || !receipt.eligible || !receipt.claimed || receipt.doubled ||
+                   receipt.collectedCoins<=0) return false;
+            }
+            return Begin(placement,finished);
         }
 
         public bool TryShowInterstitial(Action finished)
         {
             if(game.Phase!=RunPhase.Results || game.Endless || !game.WinSequence) return false;
-            return Begin(false,_=>finished());
+            // A bonus video and the transition must never run back to back,
+            // even if the player closed the bonus video early.
+            if(bonusAttempt==game.AttemptId || game.CurrentReceipt?.doubled==true) return false;
+            return Begin(null,_=>finished());
         }
 
-        private bool Begin(bool forReward, Action<bool> finished)
+        private bool Begin(RewardPlacement? placement, Action<bool> finished)
         {
             if(disposed || IsShowing || finished==null) return false;
             pending=finished;
-            reward=forReward;
+            reward=placement;
+            if(placement==RewardPlacement.DoubleStars) bonusAttempt=game.AttemptId;
             int current=++request;
             oldScale=Time.timeScale;
             oldAudio=AudioListener.pause;
@@ -65,7 +80,7 @@ namespace RadioArchipelago.UI
             behind.interactable=behind.blocksRaycasts=false;
             if(EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             // Recheck even for a cached ad. Never switch providers during a show.
-            if(network==null || !network.IsOnline() || !network.TryShow(forReward,result=>Resolve(current,result)))
+            if(network==null || !network.IsOnline() || !network.TryShow(placement.HasValue,result=>Resolve(current,result)))
                 Resolve(current,CloudAdResult.Unavailable);
             return true;
         }
@@ -77,7 +92,7 @@ namespace RadioArchipelago.UI
             try
             {
                 house.Show(reward,earned=>{ if(current==request) Finish(earned); });
-                Debug.Log(reward ? "Cloud Beat house revive shown" : "Cloud Beat house transition shown");
+                Debug.Log("Cloud Beat house "+(reward?.ToString() ?? "transition")+" shown");
             }
             catch(Exception e)
             {
@@ -90,13 +105,15 @@ namespace RadioArchipelago.UI
         {
             var callback=pending;
             if(callback==null) return;
-            if(reward && !disposed) Debug.Log("Cloud Beat revive earned: "+earned);
+            bool paid=earned && reward.HasValue;
+            if(reward.HasValue && !disposed) Debug.Log("Cloud Beat "+reward+" earned: "+paid);
+            reward=null;
             pending=null;
             if(behind) { behind.interactable=oldInput; behind.blocksRaycasts=oldRaycasts; }
             Time.timeScale=oldScale;
             AudioListener.pause=oldAudio;
             if(game) game.SetAdPause(false);
-            if(!disposed && game) callback(earned && reward);
+            if(!disposed && game) callback(paid);
         }
 
         internal void Tick()

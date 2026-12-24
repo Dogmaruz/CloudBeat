@@ -59,16 +59,36 @@ namespace RadioArchipelago.Editor
                 Require(button.IsInteractable(),"Disabled "+id);
                 button.onClick.Invoke();
             }
-            void CheckOpen(int previousShows)
+            void CheckOpen(int previousShows,bool win=false)
             {
                 Require(menu.ReviewNetworkShows==previousShows,"Cached network ad used behind an offline VPN.");
-                Require(Visible("HouseAdClose") && !Visible("DoubleStarsButton") && AudioListener.pause &&
+                Require(Visible("HouseAdClose") && AudioListener.pause &&
                     Time.timeScale==0,"Offline ad not displayed over paused game.");
+                var offers=menu.UICanvas.GetComponentsInChildren<Button>().Where(b=>b.name=="DoubleStarsButton").ToArray();
+                Require(offers.Length<=(win?1:0) && !offers.Any(b=>b.IsInteractable()),
+                    "Duplicate or interactive bonus button behind an ad.");
             }
             void CheckClosed()
             {
                 Require(!Visible("HouseAdClose") && !AudioListener.pause && Time.timeScale==1,"Playback not restored.");
             }
+            IEnumerator WatchToEnd()
+            {
+                // A background Editor may never deliver focus to the Game view.
+                // Exercise the same resume messages as a foreground phone.
+                var card=menu.UICanvas.GetComponentInChildren<SorcererHouseAd>();
+                card.SendMessage("OnApplicationPause",false);
+                card.SendMessage("OnApplicationFocus",true);
+                float started=Time.realtimeSinceStartup;
+                while(Visible("HouseAdClose"))
+                {
+                    Require(Time.realtimeSinceStartup-started<15,"Local ad did not finish in the foreground.");
+                    yield return end;
+                }
+                CheckClosed();
+            }
+            string Timer(SorcererHouseAd card)=>card.GetComponentsInChildren<TMP_Text>()
+                .Single(t=>t.name=="HouseAdTimer").text;
             Require(CloudAdRoute.HasInternet(true,false,false) && CloudAdRoute.HasInternet(true,true,true),
                 "Validated direct and VPN routes must allow network ads.");
             Require(!CloudAdRoute.HasInternet(false,false,true) && !CloudAdRoute.HasInternet(false,true,true)
@@ -88,12 +108,18 @@ namespace RadioArchipelago.Editor
                 var font=(TMP_FontAsset)typeof(RadioMenuPresenter).GetField("font",
                     System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(menu);
                 using var english=SorcererHouseAd.Create(canvas,safeArea,font,true);
-                english.Show(false,_=>{});
+                english.Show(null,_=>{});
                 yield return end;
                 Shot("English");
                 CheckHouseAdLayout(english,true);
                 Press("HouseAdClose");
                 Require(!english.IsShowing,"English ad did not close.");
+                english.Show(RewardPlacement.DoubleStars,_=>{});
+                yield return end;
+                CheckHouseAdLayout(english,true);
+                Require(Timer(english).Contains("Double stars"),"Wrong English bonus timer.");
+                Shot("EnglishBonus");
+                Press("HouseAdClose");
             }
             finally { RadioEditorValidation.SelectGameViewSize(540,960); }
             for(int f=0;f<60 && (Screen.width!=540 || Screen.height!=960);f++) yield return end;
@@ -143,18 +169,8 @@ namespace RadioArchipelago.Editor
                 }
                 else
                 {
-                    // A background Editor may never deliver focus to the Game view.
-                    // Exercise the same resume messages as a foreground phone.
-                    var card=menu.UICanvas.GetComponentInChildren<SorcererHouseAd>();
-                    card.SendMessage("OnApplicationPause",false);
-                    card.SendMessage("OnApplicationFocus",true);
-                    float started=Time.realtimeSinceStartup;
-                    while(Visible("HouseAdClose"))
-                    {
-                        Require(Time.realtimeSinceStartup-started<15,"Local ad did not finish in the foreground.");
-                        yield return end;
-                    }
-                    CheckClosed();
+                    var watch=WatchToEnd();
+                    while(watch.MoveNext()) yield return watch.Current;
                     Require(game.Phase==RunPhase.Playing && game.RemainingProtection>0 && game.Score==score,"No revive.");
                     Shot("Revived");
                     while(game.Phase==RunPhase.Playing) yield return end;
@@ -171,12 +187,12 @@ namespace RadioArchipelago.Editor
             var finish=StarShopLiveReview.ReachResults(game,menu);
             while(finish.MoveNext()) yield return finish.Current;
             yield return end;
-            Require(game.WinSequence && game.Phase==RunPhase.Results && !Visible("DoubleStarsButton"),"Missing win.");
+            Require(game.WinSequence && game.Phase==RunPhase.Results && Visible("DoubleStarsButton"),"Missing win or bonus offer.");
             int wallet=game.Progression.Gold;
             menu.SetReviewUplink(false);
             Press("NextTrackButton");
             yield return end;
-            CheckOpen(1);
+            CheckOpen(1,true);
             Shot("Interstitial");
             CheckHouseAdLayout(menu.UICanvas.GetComponentInChildren<SorcererHouseAd>(),false);
             Press("HouseAdClose");
@@ -185,6 +201,68 @@ namespace RadioArchipelago.Editor
             Require(game.Phase==RunPhase.Menu && game.Selected.id=="TikoTa" && game.Progression.Gold==wallet,
                 "Island transition lost the reward or selected the wrong song.");
             Shot("Next");
+
+            // Repeat Lumi-Lai. Bind it before the scripted final approach, even on a
+            // mobile target where StartSelectedSong would otherwise load asynchronously.
+            int lumi=menu.VisibleSongs.Single(song=>song.id=="LumiLai").catalogId;
+            Require(menu.SelectSong(lumi) && game.PreviewTrack(lumi),"Cannot revisit Lumi-Lai.");
+            yield return end;
+            finish=StarShopLiveReview.ReachResults(game,menu);
+            while(finish.MoveNext()) yield return finish.Current;
+            yield return end;
+            var quote=game.CurrentReceipt;
+            Require(game.WinSequence && game.Phase==RunPhase.Results && quote!=null && quote.islandReward &&
+                quote.eligible && quote.claimed && !quote.doubled && quote.collectedCoins>0 &&
+                quote.collectedCoins==game.RunStarCount && quote.totalGold==quote.collectedCoins &&
+                game.Progression.Gold==wallet+quote.collectedCoins,"Missing or incorrect base victory reward.");
+            int baseWallet=game.Progression.Gold, extra=quote.collectedCoins;
+            var bonus=menu.UICanvas.GetComponentsInChildren<Button>().Single(b=>b.name=="DoubleStarsButton");
+            string offer=bonus.GetComponentInChildren<TMP_Text>().text;
+            Require(bonus.IsInteractable() && offer.Contains("Удвоить") && offer.Contains("+"+extra),
+                "The reward offer is missing its amount.");
+            Shot("BonusOffer");
+            for(int attempt=0;attempt<2;attempt++)
+            {
+                menu.SetReviewUplink(false);
+                Press("DoubleStarsButton");
+                yield return end;
+                CheckOpen(1,true);
+                var card=menu.UICanvas.GetComponentInChildren<SorcererHouseAd>();
+                CheckHouseAdLayout(card,false);
+                string timer=Timer(card).ToLowerInvariant();
+                Require((timer.Contains("удвоен") || timer.Contains("звёзд") || timer.Contains("бонус")) &&
+                    !timer.Contains("возрожд"),"Bonus ad has the wrong countdown: "+timer);
+                if(attempt==0)
+                {
+                    Press("HouseAdClose");
+                    yield return end;
+                    CheckClosed();
+                    Require(game.Phase==RunPhase.Results && game.Progression.Gold==baseWallet && !quote.doubled &&
+                        quote.totalGold==extra && Visible("DoubleStarsButton"),"Early close paid or consumed the bonus.");
+                }
+                else
+                {
+                    Shot("BonusTimer");
+                    var watch=WatchToEnd();
+                    while(watch.MoveNext()) yield return watch.Current;
+                }
+            }
+            int doubledWallet=baseWallet+extra;
+            Require(game.Phase==RunPhase.Results && game.CurrentReceipt==quote && quote.doubled &&
+                quote.totalGold==2*extra && game.Progression.Gold==doubledWallet && !Visible("DoubleStarsButton"),
+                "Full ad must award exactly one extra copy of the collected stars.");
+            var paid=menu.UICanvas.GetComponentsInChildren<TMP_Text>().Single(t=>t.name=="Reward");
+            Require(!paid.isTextOverflowing && !paid.isTextTruncated && paid.text.Contains("+"+quote.totalGold) &&
+                paid.text.Contains("Всего "+doubledWallet.ToString("N0")),"Incorrect doubled amount on the results screen.");
+            Shot("BonusResult");
+            game.CommitRunReward();
+            Press("NextTrackButton");
+            yield return end;
+            CheckClosed();
+            Require(menu.ReviewNetworkShows==1 && game.Phase==RunPhase.Menu && game.Selected.id=="TikoTa" &&
+                game.Progression.Gold==doubledWallet && !Visible("DoubleStarsButton"),
+                "Second ad or unexpected payment after the bonus.");
+            Shot("NextAfterBonus");
         }
     }
 }

@@ -13,18 +13,18 @@ namespace RadioArchipelago.UI
     internal sealed class CloudYandexAds : ICloudAdNetwork
     {
 #if CLOUDBEAT_YANDEX_RELEASE
-        const string Revive="R-M-20733122-2", Between="R-M-20733122-1";
+        const string RewardUnit="R-M-20733122-2", Between="R-M-20733122-1";
         const string LogPrefix="Cloud Beat Yandex release ";
 #else
-        const string Revive="demo-rewarded-yandex", Between="demo-interstitial-yandex";
+        const string RewardUnit="demo-rewarded-yandex", Between="demo-interstitial-yandex";
         const string LogPrefix="Cloud Beat Yandex demo ";
 #endif
         const double Retry=30, Expire=45*60;
-        RewardedAdLoader reviveLoader;
+        RewardedAdLoader rewardLoader;
         InterstitialAdLoader transitionLoader;
-        RewardedAd revive;
+        RewardedAd rewardedAd;
         Interstitial transition;
-        double loadReviveAt, loadTransitionAt, reviveExpiry, transitionExpiry, nextPoll;
+        double loadRewardAt, loadTransitionAt, rewardExpiry, transitionExpiry, nextPoll;
         Action<CloudAdResult> done;
         bool disposed, forReward, earned, dismissed, shown, failed;
         float waiting;
@@ -43,7 +43,7 @@ namespace RadioArchipelago.UI
                 // Do not automatically report app sessions to AppMetrica via Ads.
                 using(var androidAds=new AndroidJavaClass("com.yandex.mobile.ads.common.YandexAds"))
                     androidAds.CallStatic("setAppAdAnalyticsReporting",false);
-                reviveLoader=new RewardedAdLoader();
+                rewardLoader=new RewardedAdLoader();
                 transitionLoader=new InterstitialAdLoader();
             }
             catch(Exception e)
@@ -80,28 +80,28 @@ namespace RadioArchipelago.UI
             double now=Time.realtimeSinceStartupAsDouble;
             if(now<nextPoll) return;
             nextPoll=now+1;
-            if(revive!=null && now>=reviveExpiry) DropRevive();
+            if(rewardedAd!=null && now>=rewardExpiry) DropReward();
             if(transition!=null && now>=transitionExpiry) DropTransition();
-            if((revive!=null || now<loadReviveAt) && (transition!=null || now<loadTransitionAt)) return;
+            if((rewardedAd!=null || now<loadRewardAt) && (transition!=null || now<loadTransitionAt)) return;
             if(!IsOnline()) return;
-            if(revive==null && now>=loadReviveAt)
+            if(rewardedAd==null && now>=loadRewardAt)
             {
-                loadReviveAt=double.PositiveInfinity;
-                try { reviveLoader.LoadAd(new AdRequest(Revive),ad=>
+                loadRewardAt=double.PositiveInfinity;
+                try { rewardLoader.LoadAd(new AdRequest(RewardUnit),ad=>
                 {
                     if(disposed) {ad.Destroy();return;}
-                    revive=ad;
-                    reviveExpiry=Time.realtimeSinceStartupAsDouble+Expire;
+                    rewardedAd=ad;
+                    rewardExpiry=Time.realtimeSinceStartupAsDouble+Expire;
                     ad.OnAdShown+=Shown;
                     ad.OnAdDismissed+=Dismissed;
                     ad.OnAdFailedToShow+=Failed;
                     ad.OnRewarded+=Rewarded;
-                    Debug.Log(LogPrefix+"revive ready");
+                    Debug.Log(LogPrefix+"rewarded ready");
                 },_=>{
-                    loadReviveAt=Time.realtimeSinceStartupAsDouble+Retry;
-                    Debug.LogWarning(LogPrefix+"revive unavailable, retrying in 30s");
+                    loadRewardAt=Time.realtimeSinceStartupAsDouble+Retry;
+                    Debug.LogWarning(LogPrefix+"rewarded unavailable, retrying in 30s");
                 }); }
-                catch(Exception e) { loadReviveAt=now+Retry; Debug.LogWarning(e.Message); }
+                catch(Exception e) { loadRewardAt=now+Retry; Debug.LogWarning(e.Message); }
             }
             if(transition==null && now>=loadTransitionAt)
             {
@@ -127,22 +127,22 @@ namespace RadioArchipelago.UI
         {
             if(disposed || done!=null) return false;
             double now=Time.realtimeSinceStartupAsDouble;
-            if(rewarded ? revive==null || now>=reviveExpiry : transition==null || now>=transitionExpiry) return false;
+            if(rewarded ? rewardedAd==null || now>=rewardExpiry : transition==null || now>=transitionExpiry) return false;
             forReward=rewarded;
             earned=shown=dismissed=failed=false;
             waiting=0;
             done=finished;
-            try { if(forReward) revive.Show(); else transition.Show(); }
+            try { if(forReward) rewardedAd.Show(); else transition.Show(); }
             catch(Exception e) { failed=true; Debug.LogWarning("Cloud Beat Yandex show: "+e.Message); }
             return true;
         }
 
-        bool Current(object sender) => done!=null && ReferenceEquals(sender,forReward ? (object)revive : transition);
+        bool Current(object sender) => done!=null && ReferenceEquals(sender,forReward ? (object)rewardedAd : transition);
         void Shown(object sender,EventArgs args)
         {
             if(!Current(sender)) return;
             shown=true;
-            Debug.Log(forReward ? LogPrefix+"revive shown" : LogPrefix+"transition shown");
+            Debug.Log(forReward ? LogPrefix+"rewarded shown" : LogPrefix+"transition shown");
         }
         void Dismissed(object sender,EventArgs args)
         {
@@ -157,14 +157,14 @@ namespace RadioArchipelago.UI
             Debug.Log(LogPrefix+"result: "+result);
             var cb=done;
             done=null;
-            try { if(forReward) DropRevive(); else DropTransition(); }
+            try { if(forReward) DropReward(); else DropTransition(); }
             finally { cb(result); }
         }
-        void DropRevive()
+        void DropReward()
         {
-            var ad=revive; revive=null;
+            var ad=rewardedAd; rewardedAd=null;
             if(ad==null) return;
-            loadReviveAt=Time.realtimeSinceStartupAsDouble+(failed ? Retry : 0);
+            loadRewardAt=Time.realtimeSinceStartupAsDouble+(failed ? Retry : 0);
             ad.OnAdShown-=Shown;
             ad.OnAdDismissed-=Dismissed;
             ad.OnAdFailedToShow-=Failed;
@@ -185,7 +185,7 @@ namespace RadioArchipelago.UI
         {
             if(disposed) return;
             disposed=true; done=null;
-            try { reviveLoader?.CancelLoading(); transitionLoader?.CancelLoading(); DropRevive(); DropTransition(); }
+            try { rewardLoader?.CancelLoading(); transitionLoader?.CancelLoading(); DropReward(); DropTransition(); }
             catch(Exception e) { Debug.LogWarning("Cloud Beat Yandex cleanup: "+e.Message); }
         }
     }
