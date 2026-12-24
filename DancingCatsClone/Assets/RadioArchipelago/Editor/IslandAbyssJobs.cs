@@ -2,8 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -32,7 +32,8 @@ namespace RadioArchipelago.Editor
         [Serializable] private sealed class RouteDocument { public Vector3[] points; }
         [Serializable] private sealed class Report
         {
-            public bool passed, reliefChartPreserved, reliefFlightPreserved, flatPilotPreserved, noPaving;
+            public bool passed, chartBound, routeBound, noPaving;
+            public bool directChartMatch, directProfileMatch, publishedPairVerified;
             public string scene = ScenePath;
             public int renderers, materials, cliffMaterials, vineMaterials;
             public long triangles;
@@ -69,11 +70,11 @@ namespace RadioArchipelago.Editor
                 PrefabUtility.SaveAsPrefabAsset(root, ContentPath + "/EmeraldAbyss.prefab");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); EditorSceneManager.ClosePreviewScene(preview); }
-            if (!File.Exists(DefinitionPath) && !AssetDatabase.CopyAsset(IslandReliefJobs.DefinitionPath, DefinitionPath))
-                throw new IOException("Could not preserve a separate archipelago definition");
+            if (!File.Exists(DefinitionPath))
+                throw new IOException("Missing Cloud Beat archipelago definition");
             var definition = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(DefinitionPath);
             definition.LateralScale = CourseLateralScale;
-            definition.UniformRoundTiles = definition.SongId != AudioChartGenerator.AlwaysRememberId;
+            definition.UniformRoundTiles = true;
             definition.CameraLateralFollow = .5f;
             definition.EnableGroundFinish = true;
             definition.FinishCurrencyPrefab = SignalSparkAuthoring.EnsureAssets();
@@ -86,12 +87,12 @@ namespace RadioArchipelago.Editor
             definition.CameraLookAhead = 3.8f; definition.CameraFieldOfView = 82;
             definition.CameraFocusHeight = 3.6f; definition.CameraHeadingLead = 3.2f;
             EditorUtility.SetDirty(definition); AssetDatabase.SaveAssets();
-            if (!File.Exists(ScenePath) && !AssetDatabase.CopyAsset(IslandReliefJobs.ScenePath, ScenePath))
-                throw new IOException("Could not preserve a separate archipelago scene");
+            if (!File.Exists(ScenePath))
+                throw new IOException("Missing Cloud Beat archipelago scene");
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             // Opening a Single scene unloads unreferenced assets from the previous scene.
             definition = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(DefinitionPath);
-            var game = UnityEngine.Object.FindFirstObjectByType<OriginalPlayController>();
+            var game = UnityEngine.Object.FindFirstObjectByType<IslandRun>();
             var stage = UnityEngine.Object.FindFirstObjectByType<IslandStagePresentation>();
             if (game == null || stage == null) throw new InvalidOperationException("Copied pilot game/stage is missing");
             stage.Configure(game, definition); game.SetIslandStage(stage);
@@ -105,9 +106,9 @@ namespace RadioArchipelago.Editor
 
         internal static void RebuildMusicChart(IslandStageDefinition definition)
         {
-            string stem = definition.SongId == AudioChartGenerator.AlwaysRememberId ? "AlwaysRememberMeowAbyss" : definition.SongId + "Abyss";
+            string stem = definition.SongId + "Abyss";
             string chartPath = ContentPath + "/" + stem + ".timeline.json";
-            string heightPath = ContentPath + "/" + (definition.SongId == AudioChartGenerator.AlwaysRememberId ? "AbyssHoldGrades" : definition.SongId + "HoldGrades") + ".json";
+            string heightPath = ContentPath + "/" + definition.SongId + "HoldGrades" + ".json";
             var authored = IslandAbyssChartAuthoring.Build(SourceChartJson(definition), File.ReadAllText(ImportPath + "/play_elevation.json"),
                 File.ReadAllText(ImportPath + "/emerald_abyss_route.json"), definition.StartDistance, definition.DistanceScale, definition.LateralScale,
                 definition.Prefab, definition.TileElevation, definition.TileThickness, definition.UniformRoundTiles);
@@ -125,12 +126,26 @@ namespace RadioArchipelago.Editor
 
         private static string SourceChartJson(IslandStageDefinition definition)
         {
-            var relief = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(IslandReliefJobs.DefinitionPath);
-            if (definition.SongId == relief.SongId) return relief.Chart.text;
             string path = "Assets/Resources/CustomData/Maps/" + definition.SongId + ".timeline.json";
             var source = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
             if (source == null) throw new FileNotFoundException("The configured island song needs its generated musical chart", path);
             return JsonUtility.ToJson(IslandChartAuthoring.Create(source.text, true), true);
+        }
+
+        internal static void SetSurfaceKind(Material material)
+        {
+            if (!material.HasProperty("_SurfaceKind")) return;
+            string suffix = material.name.Substring(material.name.LastIndexOf('_') + 1);
+            int kind = suffix switch
+            {
+                "Terrain" => 1,
+                "Cliffs" or "Rocks" => 2,
+                "Wood" or "TreeBark" or "Vines" => 3,
+                "Architecture" or "BridgeDeck" => 4,
+                "Foliage" => 5,
+                _ => 0
+            };
+            material.SetFloat("_SurfaceKind", kind);
         }
 
         private static Material MaterialFor(string sourceName)
@@ -161,6 +176,7 @@ namespace RadioArchipelago.Editor
             // Never cut open the sealed terrain. Decorative foreground rocks/foliage can still clear the view.
             bool solid = name.Contains("Terrain") || name.Contains("Cliffs") || name.Contains("Bridge");
             material.SetFloat("_ProtectGameplaySurface", solid ? 1 : 0);
+            SetSurfaceKind(material);
             if (name.Contains("Grass")) material.shader = Shader.Find(GrassShader);
             if (name.Contains("TreeLeaves")) material.shader = Shader.Find(TreeLeavesShader);
             if (name.Contains("Water"))
@@ -199,31 +215,44 @@ namespace RadioArchipelago.Editor
         {
             IslandReliefJobs.RequireEditMode();
             var definition = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(DefinitionPath);
-            var relief = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(IslandReliefJobs.DefinitionPath);
-            var flat = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(IslandPilotJobs.DefinitionPath);
             if (definition == null || definition.Prefab == null || definition.ElevationJson == null || definition.RouteJson == null)
                 throw new InvalidOperationException("Archipelago bindings are missing");
             var report = new Report
             {
-                reliefChartPreserved = definition.Chart != relief.Chart,
-                reliefFlightPreserved = definition.ElevationJson != relief.ElevationJson &&
-                    definition.RouteJson.text == relief.RouteJson.text,
-                flatPilotPreserved = flat.ElevationJson == null && flat.Prefab != definition.Prefab && relief.Prefab != definition.Prefab
+                chartBound = definition.Chart && JsonUtility.FromJson<Beatmap>(definition.Chart.text).id==definition.SongId,
+                routeBound = AssetDatabase.GetAssetPath(definition.RouteJson)==ImportPath+"/emerald_abyss_route.json"
             };
-            if (!report.reliefChartPreserved || !report.reliefFlightPreserved || !report.flatPilotPreserved)
-                throw new InvalidOperationException("The scenery fork must preserve music, route, flight and original variants");
+            if (!report.chartBound || !report.routeBound)
+                throw new InvalidDataException("Unexpected source chart or island route.");
             var authored = IslandAbyssChartAuthoring.Build(SourceChartJson(definition), File.ReadAllText(ImportPath + "/play_elevation.json"),
                 definition.RouteJson.text, definition.StartDistance, definition.DistanceScale, definition.LateralScale,
                 definition.Prefab, definition.TileElevation, definition.TileThickness, definition.UniformRoundTiles);
-            if (authored.ChartJson != definition.Chart.text || authored.ElevationJson != definition.ElevationJson.text || !authored.Report.musicalTimingPreserved)
-                throw new InvalidOperationException("The derivative moving chart or straight Hold grades are stale");
-            report.movingRounds = authored.Report.movingRounds; report.holdChordError = authored.Report.maxHoldChordError;
-            report.maxProfileGrade = authored.Report.maxProfileGrade;
+            if (!authored.Report.musicalTimingPreserved)
+                throw new InvalidDataException("Abyss authoring changed musical timing.");
+            report.directChartMatch = authored.ChartJson == definition.Chart.text;
+            report.directProfileMatch = authored.ElevationJson == definition.ElevationJson.text;
+            if (PublishedLumiLaiChecks.IsPublishedChart(definition))
+            {
+                var published = PublishedLumiLaiChecks.Verify(definition, authored);
+                report.publishedPairVerified = true;
+                report.movingRounds = published.movingRounds;
+                report.holdChordError = published.maxHoldChordError;
+                report.maxProfileGrade = published.maxProfileGrade;
+            }
+            else
+            {
+                // New derivatives must still match both outputs of the generator exactly.
+                if (!report.directChartMatch || !report.directProfileMatch)
+                    throw new InvalidOperationException("The derivative moving chart or straight Hold grades are stale");
+                report.movingRounds = authored.Report.movingRounds;
+                report.holdChordError = authored.Report.maxHoldChordError;
+                report.maxProfileGrade = authored.Report.maxProfileGrade;
+            }
             report.closeCamera = definition.UseCloseCamera; report.unifiedHolds = definition.UnifiedHoldTiles;
             report.livingNature = definition.LivingNatureEnabled; report.jumpHeightScale = definition.JumpHeightScale;
             report.cameraDistance = Mathf.Sqrt(definition.CameraHeight * definition.CameraHeight + definition.CameraBackDistance * definition.CameraBackDistance);
             report.lateralScale = definition.LateralScale;
-            report.playableWidth = 2 * NativeRhythmRules.HorizontalLimit * definition.LateralScale;
+            report.playableWidth = 2 * JumpPhysics.HorizontalLimit * definition.LateralScale;
             report.cameraLateralFollow = definition.CameraLateralFollow;
             report.groundFinish = definition.EnableGroundFinish;
             report.signalCurrency = definition.FinishCurrencyPrefab != null;

@@ -6,4 +6,6 @@
 
 Для загрузки крупных моделей установите [Git LFS](https://git-lfs.github.com/) и выполните `git lfs pull` после клонирования ветки.
 
-Старые сценические шаблоны находятся в `Assets/Editor/SceneTemplates`, прежний проект вынесен за пределы репозитория в `_Archive/RadioArchipelago/2026-10-28`. Журнал уборки: [UnityCleanup20261028](Docs/Maintenance/UnityCleanup20261028/README.md).
+[Действующий генератор v13](Tools/RhythmAnalysis/README.md) · [Результаты проверки игры](Docs/Design/RadioArchipelago/CloudBeatFlight20261220/index.html)
+
+Исторические материалы по прежней структуре проекта находятся в [журнале уборки](Docs/Maintenance/UnityCleanup20261028/README.md).

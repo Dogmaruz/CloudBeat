@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEngine;
 
@@ -25,8 +25,8 @@ namespace RadioArchipelago.Editor
         }
         private sealed class Footprint
         {
-            public MapElement element;
-            public MapSegment segment;
+            public PadNote element;
+            public BeatPhrase segment;
             public bool span, sweptFollow;
             public float start, end;
             public double speed;
@@ -35,7 +35,7 @@ namespace RadioArchipelago.Editor
             public Vector3 min, max;
         }
 
-        public static Report Audit(MapTimeline map, IslandRoute route, IslandDynamicSupportSpacing.Settings settings,
+        public static Report Audit(Beatmap map, IslandRoute route, IslandDynamicSupportSpacing.Settings settings,
             float tileThickness = .30f, float tileElevation = 1)
         {
             var definition = ScriptableObject.CreateInstance<IslandStageDefinition>();
@@ -44,9 +44,9 @@ namespace RadioArchipelago.Editor
             var supports = new List<Footprint>();
             try
             {
-                foreach (MapSegment segment in map.segments.Where(s => s != null && s.kind != "Theme"))
+                foreach (BeatPhrase segment in map.segments.Where(s => s != null && s.kind != "Theme"))
                 {
-                    MapElement e = map.elements[segment.sourceIndex];
+                    PadNote e = map.elements[segment.sourceIndex];
                     if (e.id < 0 || e.id > 4) continue;
                     var support = new Footprint { element = e, segment = segment, span = e.id == 2 || e.id == 3,
                         sweptFollow = e.id == 4 && e.updateType == 2, start = e.pos.z,
@@ -74,7 +74,7 @@ namespace RadioArchipelago.Editor
                         var stations = new Vector3[steps + 1];
                         for (int i = 0; i <= steps; i++) stations[i] = route.Evaluate(settings.StartDistance +
                             (support.start + (support.end - support.start) * i / steps) * settings.DistanceScale).Position;
-                        float padding = NativeRhythmRules.HorizontalLimit * settings.LateralScale + IslandSupportSpacing.NativeJumpRadius + .1f;
+                        float padding = JumpPhysics.HorizontalLimit * settings.LateralScale + IslandSupportSpacing.NativeJumpRadius + .1f;
                         float minX = stations.Min(p => p.x) - padding, maxX = stations.Max(p => p.x) + padding;
                         float minZ = stations.Min(p => p.z) - padding, maxZ = stations.Max(p => p.z) + padding;
                         support.vertices = new[] { new Vector3(minX, -1e20f, minZ), new Vector3(minX, 1e20f, maxZ),
@@ -85,7 +85,7 @@ namespace RadioArchipelago.Editor
                     {
                         support.vertices = RoundVertices(route, settings, e, e.pos.z, tileThickness, tileElevation);
                         support.triangles = RoundTriangles();
-                        if (e.updateType == 3) support.speed = 2 * Math.PI / 30 * settings.LateralScale;
+                        if (e.updateType == 3) support.speed = PadSweep.MaximumSlope * settings.LateralScale;
                         else if (e.updateType == 1)
                         {
                             if (!(e.begin > e.end)) throw new ArgumentException("Native linear supports require begin > end.");
@@ -149,20 +149,20 @@ namespace RadioArchipelago.Editor
             return report;
         }
 
-        private static Vector3 Center(IslandRoute route, IslandDynamicSupportSpacing.Settings settings, MapElement e, float playerZ, float elevation)
+        private static Vector3 Center(IslandRoute route, IslandDynamicSupportSpacing.Settings settings, PadNote e, float playerZ, float elevation)
         {
             var frame = route.Evaluate(settings.StartDistance + e.pos.z * settings.DistanceScale);
             float x = e.pos.x, y = e.pos.y;
-            if (e.updateType == 3) x = NativeRhythmRules.MoveCycleX(e.pos.x, e.pos.z - playerZ, e.msLeft != 0);
+            if (e.updateType == 3) x = JumpPhysics.MoveCycleX(e.pos.x, e.pos.z - playerZ, e.msLeft != 0);
             else if (e.updateType == 1)
             {
-                float t = NativeRhythmRules.MovePercent(e.pos.z - playerZ, e.begin, e.end);
+                float t = JumpPhysics.MovePercent(e.pos.z - playerZ, e.begin, e.end);
                 x = Mathf.Lerp(e.mstartPos.x, e.pos.x, t); y = Mathf.Lerp(e.mstartPos.y, e.pos.y, t);
             }
             return frame.Position + frame.Right * (x * settings.LateralScale) + Vector3.up * (y + elevation);
         }
         private static Vector3[] RoundVertices(IslandRoute route, IslandDynamicSupportSpacing.Settings settings,
-            MapElement e, float playerZ, float thickness, float elevation)
+            PadNote e, float playerZ, float thickness, float elevation)
         {
             var frame = route.Evaluate(settings.StartDistance + e.pos.z * settings.DistanceScale);
             Vector3 center = Center(route, settings, e, playerZ, elevation);

@@ -2,8 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -83,7 +83,7 @@ namespace RadioArchipelago.Editor
                     throw new IOException("Could not create the second island's independent scene.");
                 var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                 definition = LoadDefinition();
-                var game = Object.FindAnyObjectByType<OriginalPlayController>();
+                var game = Object.FindAnyObjectByType<IslandRun>();
                 var stage = Object.FindAnyObjectByType<IslandStagePresentation>();
                 if (game == null || stage == null) throw new InvalidOperationException("The copied gameplay entry points are missing.");
                 stage.Configure(game, definition); game.SetIslandStage(stage);
@@ -102,7 +102,7 @@ namespace RadioArchipelago.Editor
         {
             var source = AssetDatabase.LoadAssetAtPath<TextAsset>(TikoTaChartAuthoring.BaseChartPath);
             if (source == null) throw new FileNotFoundException("The approved Tiko-Ta generated chart is unavailable.");
-            var map = JsonUtility.FromJson<MapTimeline>(source.text);
+            var map = JsonUtility.FromJson<Beatmap>(source.text);
             if (map.id != TikoTaChartAuthoring.SongId || map.audio == null || map.audio.rawSha256 != TikoTaChartAuthoring.SourceSha256)
                 throw new InvalidDataException("Coral Oasis requires the chart of the approved Tiko-Ta recording.");
             string chart = JsonUtility.ToJson(IslandChartAuthoring.Create(source.text, true), true);
@@ -174,6 +174,7 @@ namespace RadioArchipelago.Editor
                 material.SetFloat("_Smoothness", name.Contains("Metal") ? .65f : name.Contains("Glass") ? .72f : .28f);
                 if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", name.Contains("Metal") ? .65f : 0);
                 if (material.HasProperty("_Road")) material.SetFloat("_Road", 0);
+                IslandAbyssJobs.SetSurfaceKind(material);
                 if (material.HasProperty("_ProtectGameplaySurface"))
                     material.SetFloat("_ProtectGameplaySurface", name.Contains("Terrain") || name.Contains("Cliffs") ? 1 : 0);
                 if (material.HasProperty("_DetailMap"))
@@ -232,7 +233,7 @@ namespace RadioArchipelago.Editor
                 approvedMusic = definition.SongId == TikoTaChartAuthoring.SongId, fullSizeTiles = definition.UniformRoundTiles,
                 sourceAudio = TikoTaChartAuthoring.SourceSha256, minimumHeight = float.MaxValue };
             TikoTaChartAuthoring.LoadSource();
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             AudioChartGeneratorValidation.ValidateMap(map); IslandOpeningChecks.VerifyOpening(map);
             var result = Build(definition);
             if (!result.Report.musicalTimingPreserved || result.ChartJson != definition.Chart.text || result.ElevationJson != definition.ElevationJson.text)
@@ -269,7 +270,7 @@ namespace RadioArchipelago.Editor
             if (first == null || Mathf.Abs(first.FinishExitYaw - IslandGroundFinishPath.MeadowExitYaw) > .00001f) return false;
             string path = Path.GetFullPath("../Docs/Design/RadioArchipelago/TikoTa20261101/Before/preserved-first-island-hashes.json");
             if (!File.Exists(path)) throw new FileNotFoundException("The first-island preservation receipt is required.", path);
-            var records = RecoveredCatalog.FromJsonArray<Preserved>(File.ReadAllText(path));
+            var records = MusicLibrary.FromJsonArray<Preserved>(File.ReadAllText(path));
             foreach (var record in records)
             {
                 if (Path.GetFileName(record.Path) == "songs.json")
@@ -277,8 +278,8 @@ namespace RadioArchipelago.Editor
                     // Preserve the original records while allowing the two
                     // explicitly known later island songs to coexist.
                     string beforePath = Path.Combine(Path.GetDirectoryName(path), "songs.json");
-                    var before = RecoveredCatalog.FromJsonArray<SongRecord>(File.ReadAllText(beforePath));
-                    var after = RecoveredCatalog.FromJsonArray<SongRecord>(File.ReadAllText(record.Path));
+                    var before = MusicLibrary.FromJsonArray<SongRecord>(File.ReadAllText(beforePath));
+                    var after = MusicLibrary.FromJsonArray<SongRecord>(File.ReadAllText(record.Path));
                     int thirdIslandSongs = after.Count(song => song.id == NoriNoChartAuthoring.SongId);
                     int fourthIslandSongs = after.Count(song => song.id == RadioTrioChartAuthoring.SongId);
                     if (thirdIslandSongs > 1 || fourthIslandSongs > 1 ||

@@ -60,7 +60,7 @@ namespace RadioArchipelago.Editor
                 report.cleanupComplete = !nature.IsConfigured && owner.transform.childCount == 0 &&
                     nature.PooledFaunaCount == 0 && nature.PooledSkyCloudCount == 0 && nature.CloudBankCount == 0;
                 report.pass = report.sameConfigurationIsIdempotent && report.noGameplayComponents && report.cleanupComplete &&
-                    report.pauseFreezesPose && report.pooledFauna == 16 && report.pooledSkyClouds == 8 && report.cloudBankSections == 13 &&
+                    report.pauseFreezesPose && report.pooledFauna == 16 && report.pooledSkyClouds == 8 && report.cloudBankSections == 2 &&
                     report.maximumActiveFauna <= 4 && report.maximumActiveSkyClouds <= 6 && report.warmedTickAllocatedBytes == 0;
                 string folder = Path.GetFullPath("Library/RadioArchipelago/IslandNature");
                 Directory.CreateDirectory(folder);

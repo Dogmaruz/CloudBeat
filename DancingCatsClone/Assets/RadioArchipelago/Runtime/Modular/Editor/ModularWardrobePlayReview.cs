@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -20,10 +20,10 @@ namespace RadioArchipelago.Editor
         private const string GuideKey = "DancingCatsClone.v1.howToPlaySeen";
         private static string Output => Path.GetFullPath(Path.Combine(Application.dataPath,
             SessionState.GetBool(Key + ".keepEditor", false)
-                ? "../../Docs/Design/RadioArchipelago/BodyHarness20261105/PlayMode"
+                ? "../../Docs/Design/RadioArchipelago/CloudBeatEncore20261216/PlayMode"
                 : "../../Docs/Design/RadioArchipelago/ModularCast20261104/UnityUI"));
         private static RadioMenuPresenter ui;
-        private static OriginalPlayController game;
+        private static IslandRun game;
         private static Camera captureCamera;
         private static RenderTexture captureTarget;
         private static int frameWait;
@@ -83,14 +83,14 @@ namespace RadioArchipelago.Editor
             var backup = new Backup
             {
                 integers = keys.Select(key => new Preference { key = key, exists = PlayerPrefs.HasKey(key), value = PlayerPrefs.GetInt(key) }).ToArray(),
-                hadProfile = PlayerPrefs.HasKey(OriginalProgression.SaveKey), profile = PlayerPrefs.GetString(OriginalProgression.SaveKey, "")
+                hadProfile = PlayerPrefs.HasKey(PlayerJourney.SaveKey), profile = PlayerPrefs.GetString(PlayerJourney.SaveKey, "")
             };
             SessionState.SetString(Key + ".backup", JsonUtility.ToJson(backup));
             report = new Report
             {
                 backpack = catalog.equipment.First(x => x.kind == CourierEquipmentKind.Backpack && x.id != catalog.entries[0].defaultBackpackId).id,
-                hat = catalog.equipment.First(x => x.kind == CourierEquipmentKind.Hat).id,
-                scarf = catalog.equipment.First(x => x.kind == CourierEquipmentKind.Scarf).id
+                hat = "hat_AmberBeret",
+                scarf = "scarf_Mint"
             };
             // Isolate every tested cosmetic slot and restore its original presence/value afterwards.
             foreach (var key in keys.Where(key => key.StartsWith("RadioArchipelago.v1.outfit.", StringComparison.Ordinal))) PlayerPrefs.DeleteKey(key);
@@ -115,8 +115,8 @@ namespace RadioArchipelago.Editor
                 if (report.errors > 0) throw new InvalidOperationException("Unity reported an error during the native UI review.");
                 if (++frameWait < 18) return;
                 if (ui == null) ui = UnityEngine.Object.FindFirstObjectByType<RadioMenuPresenter>();
-                if (game == null) game = UnityEngine.Object.FindFirstObjectByType<OriginalPlayController>();
-                if (ui == null || ui.UICanvas == null || game == null || game.Phase != ClonePhase.Menu) return;
+                if (game == null) game = UnityEngine.Object.FindFirstObjectByType<IslandRun>();
+                if (ui == null || ui.UICanvas == null || game == null || game.Phase != RunPhase.Menu) return;
                 switch (SessionState.GetInt(Key + ".stage", 0))
                 {
                     case 0:
@@ -138,8 +138,10 @@ namespace RadioArchipelago.Editor
                         Capture("04-workshop-hats.png"); Click("WorkshopItem_" + report.hat); Next(); break;
                     case 6:
                         CheckEquipped(CourierEquipmentKind.Hat, report.hat);
+                        Capture("04-amber.png");
                         Click("OutfitCategory_3"); Next(); break;
                     case 7:
+                        ScrollToBottom();
                         Capture("05-workshop-scarves.png"); Click("WorkshopItem_" + report.scarf); Next(); break;
                     case 8:
                         CheckEquipped(CourierEquipmentKind.Scarf, report.scarf);
@@ -157,10 +159,35 @@ namespace RadioArchipelago.Editor
                         CheckEquipped(CourierEquipmentKind.Scarf, report.scarf);
                         Capture("08-workshop-restored-tiko.png");
                         Check(ui.UICanvas.GetComponentsInChildren<ScrollRect>(true).Any(x => x.name == "OutfitScroll" && x.viewport != null && x.content != null), "All cosmetic categories use a masked native ScrollRect.");
-                        Finish(true, "Actual Play Mode initialization, five native UI views, three equipped slots and per-hero outfit restoration passed."); break;
+                        Click("WorkshopItem_Hero_4"); Next(); break;
+                    case 12:
+                        Click("OutfitCategory_2"); Next(); break;
+                    case 13:
+                        Click("WorkshopItem_hat_AmberBeret"); Next(); break;
+                    case 14:
+                        CheckEquipped(CourierEquipmentKind.Hat, "hat_AmberBeret");
+                        Capture("09-miro-amber.png"); Click("WorkshopItem_hat_NavigatorCap"); Next(); break;
+                    case 15:
+                        CheckEquipped(CourierEquipmentKind.Hat, "hat_NavigatorCap");
+                        Capture("10-miro-cap.png"); Click("WorkshopItem_hat_ObservatoryCap"); Next(); break;
+                    case 16:
+                        CheckEquipped(CourierEquipmentKind.Hat, "hat_ObservatoryCap");
+                        Capture("11-miro-moon.png"); Click("WorkshopItem_hat_SignalBeanie"); Next(); break;
+                    case 17:
+                        CheckEquipped(CourierEquipmentKind.Hat, "hat_SignalBeanie");
+                        Capture("12-miro-winter.png");
+                        Finish(true, "Native UI, outfit restoration, amber beret and three lower brims on Miro passed."); break;
                 }
             }
             catch (Exception error) { Finish(false, error.ToString()); }
+        }
+
+        private static void ScrollToBottom()
+        {
+            Canvas.ForceUpdateCanvases();
+            var scroll = ui.UICanvas.GetComponentsInChildren<ScrollRect>().Single(x=>x.name=="OutfitScroll");
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition=0;
         }
 
         private static void SetupCapture()
@@ -290,7 +317,7 @@ namespace RadioArchipelago.Editor
                 var backup = JsonUtility.FromJson<Backup>(SessionState.GetString(Key + ".backup", "{}"));
                 foreach (var entry in backup.integers)
                     if (entry.exists) PlayerPrefs.SetInt(entry.key, entry.value); else PlayerPrefs.DeleteKey(entry.key);
-                if (backup.hadProfile) PlayerPrefs.SetString(OriginalProgression.SaveKey, backup.profile); else PlayerPrefs.DeleteKey(OriginalProgression.SaveKey);
+                if (backup.hadProfile) PlayerPrefs.SetString(PlayerJourney.SaveKey, backup.profile); else PlayerPrefs.DeleteKey(PlayerJourney.SaveKey);
                 PlayerPrefs.Save(); report.preferencesRestored = true;
             }
             catch (Exception error) { report.passed = false; report.details += "\nPreferences restoration failed: " + error; }

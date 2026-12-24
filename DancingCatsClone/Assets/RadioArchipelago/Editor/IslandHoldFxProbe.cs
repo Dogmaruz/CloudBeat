@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -43,38 +43,27 @@ namespace RadioArchipelago.Editor
 
         private static void CheckHoldFlashSelection()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Recovered/GameObject/Hold.prefab");
-            var policy = typeof(IslandParticleProjection).GetMethod("IsHoldCrossFlash", BindingFlags.NonPublic | BindingFlags.Static);
-            if (prefab == null || policy == null) throw new InvalidOperationException("The native Hold flash fixture or selection policy is missing.");
-            var scene = EditorSceneManager.NewPreviewScene();
-            try
+            foreach(var key in new[] {"Hold","Hold_Light"})
             {
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-                var owner = instance.AddComponent<OriginalTile>(); owner.element = new MapElement { id = 2 };
-                int omitted = 0, retained = 0;
-                foreach (var system in instance.GetComponentsInChildren<ParticleSystem>(true))
+                var pad=Resources.Load<StageKit>("StageKit").Prefab(key);
+                var chime=pad.transform.Find("Chime");
+                if (!chime) throw new InvalidOperationException("Missing hold chime on "+key);
+                int notes=0;
+                foreach(var system in pad.GetComponentsInChildren<ParticleSystem>(true))
                 {
-                    var renderer = system.GetComponent<ParticleSystemRenderer>();
-                    bool skip = (bool)policy.Invoke(null, new object[] { system, renderer, owner });
-                    bool expected = system.name == "Light1" || system.name == "Light2";
-                    if (skip != expected) throw new InvalidOperationException("Hold flash filtering changed a different native effect: " + system.name);
-                    if (skip) omitted++; else retained++;
-                    owner.element.id = 0;
-                    if ((bool)policy.Invoke(null, new object[] { system, renderer, owner }))
-                        throw new InvalidOperationException("Normal jump effects were filtered by the Hold-only policy.");
-                    owner.element.id = 2;
+                    var renderer=system.GetComponent<ParticleSystemRenderer>();
+                    if (!renderer || renderer.renderMode==ParticleSystemRenderMode.Mesh || !renderer.sharedMaterial)
+                        throw new InvalidOperationException("Unexpected transverse mesh flash on "+key);
+                    if (renderer.sharedMaterial.mainTexture?.name=="CloudBeatNotes") notes++;
                 }
-                if (omitted != 2 || retained == 0) throw new InvalidOperationException("The Hold fixture did not isolate exactly its two decorative flashes.");
-                Directory.CreateDirectory(Folder);
-                File.WriteAllText(Path.Combine(Folder, "flash-selection-checks.json"), "{\"passed\":true,\"holdFlashSystemsOmitted\":" + omitted + ",\"otherSystemsRetained\":" + retained + ",\"normalJumpEffectsUnchanged\":true}");
-                Debug.Log("HOLD_FLASH_SELECTION_PASS omitted=" + omitted + "; retained=" + retained);
+                if (notes==0) throw new InvalidOperationException("No musical note burst on "+key);
             }
-            finally { EditorSceneManager.ClosePreviewScene(scene); }
+            Debug.Log("HOLD_FLASH_SELECTION_PASS notes present, no transverse mesh emitters");
         }
 
         public static void CheckCollectibleMarker()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Recovered/GameObject/FollowMid.prefab");
+            var prefab = Resources.Load<StageKit>("StageKit").Prefab("FollowMid");
             if (prefab == null) throw new InvalidOperationException("The native FollowMid fixture is missing.");
             var scene = EditorSceneManager.NewPreviewScene();
             try
@@ -82,28 +71,18 @@ namespace RadioArchipelago.Editor
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                 var marker = instance.transform.Find("Sphere");
                 if (marker == null) throw new InvalidOperationException("The native FollowMid Sphere fixture is missing.");
-                OriginalTileVisuals.Configure(instance, new MapElement { id = 5 }, null);
-                int restarted = 0, leftStopped = 0;
-                foreach (var particle in marker.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    var main = particle.main;
-                    if (main.loop && main.playOnAwake)
-                    {
-                        if (!particle.isPlaying) throw new InvalidOperationException("The native idle marker was not restarted: " + particle.name);
-                        restarted++;
-                    }
-                    else
-                    {
-                        if (particle.isPlaying) throw new InvalidOperationException("A non-idle marker burst was started before collection: " + particle.name);
-                        leftStopped++;
-                    }
-                }
-                if (restarted == 0) throw new InvalidOperationException("The native marker fixture did not exercise a play-on-awake loop.");
-                OriginalTileVisuals.OnHit(instance, false, false, 1);
-                if (marker.gameObject.activeSelf) throw new InvalidOperationException("The collectible marker remained active after its real hit callback.");
+                PadEffects.Configure(instance, new PadNote { id = 5 }, null);
+                var burst=instance.transform.Find("Chime/Grace").GetComponent<ParticleSystem>();
+                if (!marker.gameObject.activeSelf || !marker.GetComponent<MeshRenderer>().enabled ||
+                    marker.GetComponentInChildren<ParticleSystem>(true) || burst.isPlaying)
+                    throw new InvalidOperationException("A checkpoint must show one pearl with no idle particles.");
+                PadEffects.OnHit(instance, false, false, 1);
+                if (marker.gameObject.activeSelf || !burst.isPlaying) throw new InvalidOperationException("Missing pickup or contact burst.");
+                PadEffects.RestartLap(instance);
+                if (!marker.gameObject.activeSelf || burst.isPlaying) throw new InvalidOperationException("Pickup did not reset for the next lap.");
                 Directory.CreateDirectory(Folder);
-                File.WriteAllText(Path.Combine(Folder, "marker-restart-checks.json"), "{\"passed\":true,\"idleLoopsRestarted\":" + restarted + ",\"nonIdleSystemsLeftStopped\":" + leftStopped + ",\"hiddenOnHit\":true}");
-                Debug.Log("FOLLOW_MARKER_RESTART_PASS idleLoops=" + restarted + "; nonIdleStopped=" + leftStopped);
+                File.WriteAllText(Path.Combine(Folder, "marker-restart-checks.json"), "{\"passed\":true,\"idleParticles\":0,\"hiddenOnHit\":true,\"burstOnHit\":true,\"restoredOnLap\":true}");
+                Debug.Log("FOLLOW_MARKER_RESTART_PASS single pearl, note on contact, reset on next lap");
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
@@ -111,8 +90,8 @@ namespace RadioArchipelago.Editor
         private static void Tick()
         {
             if (!SessionState.GetBool(Armed, false) || !EditorApplication.isPlaying || EditorApplication.isPaused) return;
-            var game = UnityEngine.Object.FindAnyObjectByType<OriginalPlayController>();
-            if (game == null || game.Phase != ClonePhase.Playing || game.Support == null ||
+            var game = UnityEngine.Object.FindAnyObjectByType<IslandRun>();
+            if (game == null || game.Phase != RunPhase.Playing || game.Support == null ||
                 (game.Support.element.id != 2 && game.Support.element.id != 3)) return;
             var hold = game.Support;
             float end = hold.segment != null ? hold.segment.endZ : hold.initialZ + hold.element.mfendPos;
@@ -123,7 +102,7 @@ namespace RadioArchipelago.Editor
             catch (Exception error) { Debug.LogError("HOLD_FX_PROBE_FAILED: " + error); }
         }
 
-        private static void Capture(OriginalPlayController game, float progress)
+        private static void Capture(IslandRun game, float progress)
         {
             var projection = game.IslandStage.ParticleProjection;
             var renderers = projection.GetComponentsInChildren<Renderer>(true);

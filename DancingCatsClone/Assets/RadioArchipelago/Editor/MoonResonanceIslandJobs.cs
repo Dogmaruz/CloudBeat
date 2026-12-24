@@ -2,8 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -66,7 +66,7 @@ namespace RadioArchipelago.Editor
                 var definition = LoadDefinition();
                 definition.SongId = NoriNoChartAuthoring.SongId;
                 definition.Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ContentPath + "/MoonResonance.prefab");
-                definition.RouteJson = AssetDatabase.LoadAssetAtPath<TextAsset>(ImportPath + "/moon_resonance_route.json");
+                definition.RouteJson = AssetDatabase.LoadAssetAtPath<TextAsset>(ContentPath + "/ShoreRoute.json");
                 definition.StartDistance = 0; definition.DistanceScale = 1.20f; definition.LateralScale = 2.4f;
                 definition.UniformRoundTiles = definition.UnifiedHoldTiles = definition.UseCloseCamera = true;
                 definition.LivingNatureEnabled = true;
@@ -87,7 +87,7 @@ namespace RadioArchipelago.Editor
                     throw new IOException("Could not create the third island's independent scene.");
                 var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                 definition = LoadDefinition();
-                var game = Object.FindAnyObjectByType<OriginalPlayController>();
+                var game = Object.FindAnyObjectByType<IslandRun>();
                 var stage = Object.FindAnyObjectByType<IslandStagePresentation>();
                 if (game == null || stage == null) throw new InvalidOperationException("The copied gameplay entry points are missing.");
                 stage.Configure(game, definition); game.SetIslandStage(stage);
@@ -106,7 +106,7 @@ namespace RadioArchipelago.Editor
         {
             var source = AssetDatabase.LoadAssetAtPath<TextAsset>(NoriNoChartAuthoring.BaseChartPath);
             if (source == null) throw new FileNotFoundException("The approved Nori-No generated chart is unavailable.");
-            var map = JsonUtility.FromJson<MapTimeline>(source.text);
+            var map = JsonUtility.FromJson<Beatmap>(source.text);
             if (map.id != NoriNoChartAuthoring.SongId || map.audio == null || map.audio.rawSha256 != NoriNoChartAuthoring.SourceSha256)
                 throw new InvalidDataException("Moon Resonance requires the chart of the approved Nori-No recording.");
             string chart = JsonUtility.ToJson(IslandChartAuthoring.Create(source.text, true), true);
@@ -235,6 +235,7 @@ namespace RadioArchipelago.Editor
                 if (crystal) material.SetFloat("_EmissionStrength", .22f);
                 if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", name.Contains("Metal") ? .65f : 0);
                 if (material.HasProperty("_Road")) material.SetFloat("_Road", 0);
+                IslandAbyssJobs.SetSurfaceKind(material);
                 if (material.HasProperty("_ProtectGameplaySurface"))
                     material.SetFloat("_ProtectGameplaySurface", name.Contains("Terrain") || name.Contains("Cliffs") ? 1 : 0);
                 if (material.HasProperty("_DetailMap"))
@@ -295,7 +296,7 @@ namespace RadioArchipelago.Editor
                 approvedMusic = definition.SongId == NoriNoChartAuthoring.SongId, fullSizeTiles = definition.UniformRoundTiles,
                 sourceAudio = NoriNoChartAuthoring.SourceSha256, minimumHeight = float.MaxValue };
             NoriNoChartAuthoring.LoadSource();
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             AudioChartGeneratorValidation.ValidateMap(map); IslandOpeningChecks.VerifyOpening(map);
             var result = Build(definition);
             if (!result.Report.musicalTimingPreserved || result.ChartJson != definition.Chart.text || result.ElevationJson != definition.ElevationJson.text)
@@ -332,7 +333,7 @@ namespace RadioArchipelago.Editor
             if (first == null || Mathf.Abs(first.FinishExitYaw - IslandGroundFinishPath.MeadowExitYaw) > .00001f) return false;
             string path = Path.GetFullPath("../Docs/Design/RadioArchipelago/Island03MoonResonance/Implementation20261101/Before/preserved-islands-hashes.json");
             if (!File.Exists(path)) throw new FileNotFoundException("The earlier-island preservation receipt is required.", path);
-            var records = RecoveredCatalog.FromJsonArray<Preserved>(File.ReadAllText(path));
+            var records = MusicLibrary.FromJsonArray<Preserved>(File.ReadAllText(path));
             foreach (var record in records)
             {
                 if (Path.GetFileName(record.Path) == "songs.json")
@@ -340,8 +341,8 @@ namespace RadioArchipelago.Editor
                     // Require Nori-No and allow the explicitly known fourth song.
                     // Every original record, including nested fields, stays exact.
                     string beforePath = Path.Combine(Path.GetDirectoryName(path), "songs.json");
-                    var before = RecoveredCatalog.FromJsonArray<SongRecord>(File.ReadAllText(beforePath));
-                    var after = RecoveredCatalog.FromJsonArray<SongRecord>(File.ReadAllText(record.Path));
+                    var before = MusicLibrary.FromJsonArray<SongRecord>(File.ReadAllText(beforePath));
+                    var after = MusicLibrary.FromJsonArray<SongRecord>(File.ReadAllText(record.Path));
                     int fourthIslandSongs = after.Count(song => song.id == RadioTrioChartAuthoring.SongId);
                     if (fourthIslandSongs > 1 || after.Length != before.Length + 1 + fourthIslandSongs ||
                         after.Count(song => song.id == NoriNoChartAuthoring.SongId) != 1)

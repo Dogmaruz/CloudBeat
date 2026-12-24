@@ -64,7 +64,7 @@ namespace RadioArchipelago.Editor
                 try
                 {
                     var wardrobe=actor.GetComponent<CourierWardrobeRig>();
-                    foreach(var hat in catalog.equipment.Where(e=>e.kind==CourierEquipmentKind.Hat))
+                    foreach(var hat in catalog.equipment.Where(CourierHeadphones20261216.IsOriginalHat))
                     {
                         var fit=wardrobe.profile.FindFit(hat.id);var pose=rows[Key(hero.assetId,hat.id)];
                         var geometry=ResolvePrefabOverride(pose,hat);
@@ -94,7 +94,7 @@ namespace RadioArchipelago.Editor
         static void Validate(Table table,CourierCatalog catalog)
         {
             if(catalog==null||table?.poses==null)throw new InvalidDataException("Curated hat table or catalog is missing.");
-            var hats=catalog.equipment.Where(h=>h.kind==CourierEquipmentKind.Hat).ToArray();
+            var hats=catalog.equipment.Where(CourierHeadphones20261216.IsOriginalHat).ToArray();
             var hatsById=hats.ToDictionary(h=>h.id,StringComparer.Ordinal);
             int expected=catalog.entries.Length*hats.Length;
             if(catalog.entries.Length==0||hats.Length==0||table.poses.Length!=expected)

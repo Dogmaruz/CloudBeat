@@ -15,11 +15,11 @@ namespace RadioArchipelago.Editor
         [Serializable] private sealed class Report
         {
             public bool passed;
-            public int cornflowers, daisies, dandelions, lowCorridorFlowers;
+            public int cornflowers, daisies, dandelions, lowCorridorFlowers, wildflowers, butterflies;
             public int renderers, triangles, vertices, flatSamples;
-            public float maxCorridorPlantHeight, maxGroundError;
+            public float maxCorridorPlantHeight, maxGroundError, butterflyMotion;
             public bool noColliders, completeDisposal;
-            public string scope = "Actual generated flower meshes in a rotated preview scene. Ground top triangles and existing planar collection corridor remain unchanged; plants under the hover trail stay below 0.30 m. No per-flower objects, transparent cards, lights or colliders.";
+            public string scope = "Generated flowers and butterflies along the real curved Emerald finish. Check ground support across the reward path, low plants in the running lane, bounded batched geometry and cleanup.";
         }
 
         [MenuItem("Radio Archipelago/Floating archipelago/Check finish flower meadow")]
@@ -37,24 +37,27 @@ namespace RadioArchipelago.Editor
             try
             {
                 var glade = node.AddComponent<IslandFinishGlade>();
-                Vector3 anchor = new Vector3(21, 0, -8);
-                Vector3 forward = Quaternion.Euler(0, 37, 0) * Vector3.forward;
-                const float ground = 5.2f;
-                glade.Configure(anchor, forward, ground, 34, 14,
+                var path = IslandFinishPresentationChecks.ReadPath(definition, out var route, out _);
+                var landing = path.LandingFrame;
+                glade.Configure(landing.Position, landing.Tangent, path.GroundHeight, path.CoinRunLength, 14,
                     Borrow(definition.Prefab, "Terrain"), Borrow(definition.Prefab, "Cliffs"),
-                    Borrow(definition.Prefab, "Grass"), Borrow(definition.Prefab, "Foliage"), 71237);
+                    Borrow(definition.Prefab, "Grass"), Borrow(definition.Prefab, "Foliage"), 71237,
+                    definition.FinishTheme, null, path);
                 report.cornflowers = glade.CornflowerCount;
                 report.daisies = glade.DaisyCount;
                 report.dandelions = glade.DandelionCount;
                 report.lowCorridorFlowers = glade.LowCorridorFlowerCount;
+                report.wildflowers = glade.WildflowerCount;
+                report.butterflies = glade.ButterflyCount;
                 report.maxCorridorPlantHeight = glade.MaxCorridorPlantHeight;
                 report.renderers = glade.GeneratedRendererCount;
                 report.triangles = glade.GeneratedTriangleCount;
                 report.noColliders = node.GetComponentsInChildren<Collider>(true).Length == 0;
                 Require(report.cornflowers >= 35 && report.daisies >= 35 && report.dandelions >= 35,
                     "The finale needs all three readable flower species, including visible side beds.");
-                Require(report.lowCorridorFlowers >= 50 && report.maxCorridorPlantHeight <= .30f,
-                    "Low lawn flowers must remain under the planned hovering collection clearance.");
+                Require(report.wildflowers >= 105 && report.lowCorridorFlowers >= 50 &&
+                    report.butterflies > 0 && report.maxCorridorPlantHeight <= .30f,
+                    "The running lane must remain clear between the flower beds and butterflies.");
                 Require(report.renderers == 4 && report.triangles < 180000 && report.noColliders,
                     "The meadow must keep four shared renderers, no colliders and a bounded geometry cost.");
                 foreach (Mesh mesh in glade.OwnedMeshes)
@@ -70,21 +73,48 @@ namespace RadioArchipelago.Editor
                                 "The generated mesh contains an invalid triangle index.");
                     }
                 }
-                for (int zi = 0; zi <= 38; zi++)
+                foreach (var filter in glade.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (filter.name.IndexOf("butterfl", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    var mesh = filter.sharedMesh;
+                    var before = mesh.vertices;
+                    glade.TickButterflies(.25f);
+                    var after = mesh.vertices;
+                    Require(filter.sharedMesh == mesh && before.Length == after.Length,
+                        "Butterfly animation should reuse its mesh.");
+                    for (int i = 0; i < before.Length; i++)
+                    {
+                        Require(Finite(after[i]), "Butterfly motion contains a nonfinite point.");
+                        report.butterflyMotion = Mathf.Max(report.butterflyMotion, Vector3.Distance(before[i], after[i]));
+                    }
+                }
+                Require(report.butterflyMotion > .01f, "The butterfly batch stayed still.");
+                var support = new IslandTerrainClearanceDiagnostics.HeightIndex(node,
+                    new IslandTerrainClearanceDiagnostics.Report());
+                float start = definition.StartDistance + path.LandingChartZ * definition.DistanceScale;
+                int stations = Mathf.CeilToInt(path.CoinRunLength * 2);
+                for (int zi = 0; zi <= stations; zi++)
+                {
+                    var frame = route.Evaluate(start + path.CoinRunLength * zi / stations);
                     for (int xi = -8; xi <= 8; xi++)
                     {
-                        var point = glade.GeneratedRoot.TransformPoint(new Vector3(xi * .5f, 0, zi - 2));
+                        var point = frame.Position + frame.Right * (xi * .5f);
                         Require(glade.TrySampleGround(point, out float height),
-                            "The complete collection corridor must have real top triangles beneath it.");
-                        float error = Mathf.Abs(height - ground);
+                            "The complete collection corridor must be present on the curved finish.");
+                        float error = Mathf.Abs(height - path.GroundHeight);
                         report.maxGroundError = Mathf.Max(report.maxGroundError, error);
-                        Require(error < .0001f, "The safe central collection surface must stay exactly planar.");
+                        Require(error < .0001f, "The running surface must remain level at the authored ground height.");
+                        if (Mathf.Abs(xi) <= 5)
+                            Require(support.TryHeight(point, false, out float actual, out _, out _) &&
+                                Mathf.Abs(actual - height) < .02f, "A gap in the generated Emerald bank exposes the void.");
                         report.flatSamples++;
                     }
+                }
                 var owned = new Mesh[glade.OwnedMeshes.Count];
                 for (int i = 0; i < owned.Length; i++) owned[i] = glade.OwnedMeshes[i];
                 glade.Dispose();
-                report.completeDisposal = glade.GeneratedRoot == null && glade.OwnedMeshes.Count == 0;
+                report.completeDisposal = glade.GeneratedRoot == null && glade.OwnedMeshes.Count == 0 &&
+                    glade.ButterflyCount == 0 && glade.WildflowerCount == 0;
                 foreach (Mesh mesh in owned) report.completeDisposal &= mesh == null;
                 Require(report.completeDisposal, "All generated meadow meshes must be disposed on scene cleanup.");
                 report.passed = true;
@@ -96,9 +126,8 @@ namespace RadioArchipelago.Editor
                 Directory.CreateDirectory("Library/IslandPilotReview");
                 File.WriteAllText("Library/IslandPilotReview/finish-flower-meadow.json", JsonUtility.ToJson(report, true));
             }
-            Debug.Log("FINISH_FLOWER_MEADOW PASS: " + report.cornflowers + " cornflowers, " + report.daisies
-                + " daisies, " + report.dandelions + " dandelions; four renderers; " + report.triangles
-                + " triangles; " + report.flatSamples + " exact central ground samples; low centre and complete disposal.");
+            Debug.Log("FINISH_FLOWER_MEADOW PASS: " + report.wildflowers + " wildflowers, " + report.butterflies
+                + " butterflies, " + report.triangles + " triangles, " + report.flatSamples + " ground samples.");
         }
 
         private static Material Borrow(GameObject prefab, string suffix)

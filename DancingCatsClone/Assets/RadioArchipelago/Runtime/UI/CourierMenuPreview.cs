@@ -9,8 +9,8 @@ namespace RadioArchipelago.UI
     [DefaultExecutionOrder(100)]
     public sealed class CourierMenuPreview : MonoBehaviour
     {
-        public static Vector2 LandingPadAnchor => new Vector2(.534925f, .492235f);
-        private const float BodyHeight = 2.1f, ViewHalfHeight = 2.6f, FootViewportY = .12f, ImageWidthFraction = .86f;
+        public static Vector2 LandingPadAnchor => new Vector2(.5f, .533f);
+        private const float BodyHeight = 2.1f, ViewHalfHeight = 2.6f, FootViewportY = .12f, ImageWidthFraction = 1.035f;
         private CourierSelection selection;
         private UnityEngine.UI.RawImage image;
         private GameObject rig, actor;
@@ -25,6 +25,8 @@ namespace RadioArchipelago.UI
         private Transform leftFoot, rightFoot;
         private Vector3 leftSole, rightSole;
         private bool portraitLayout;
+        private CourierDefinition previewOnly;
+        private float heightLimit=.485f;
         private float previewYaw = -24;
 
         public RenderTexture Texture => texture;
@@ -99,10 +101,12 @@ namespace RadioArchipelago.UI
         {
             rebuildPending = false;
             if (actor != null) { actor.SetActive(false); Destroy(actor); }
-            var definition = selection.SelectedDefinition;
+            var definition = previewOnly ?? selection.SelectedDefinition;
             if (definition == null || definition.prefab == null) return;
             actor = Instantiate(definition.prefab, rig.transform, false);
-            selection.ApplyTo(actor);
+            if (previewOnly == null) selection.ApplyTo(actor);
+            else if (actor.TryGetComponent<CourierWardrobeRig>(out var wardrobe))
+                wardrobe.Apply(selection.Catalog.FindEquipment(definition.defaultBackpackId, CourierEquipmentKind.Backpack), null, null);
             actor.name = "Preview_" + definition.id;
             actor.transform.localRotation = Quaternion.Euler(0,previewYaw,0);
             foreach (var node in actor.GetComponentsInChildren<Transform>(true)) node.gameObject.layer = 12;
@@ -134,6 +138,13 @@ namespace RadioArchipelago.UI
             }
             restPosition = actor.transform.localPosition;
             restRotation = actor.transform.localRotation;
+            if (!portraitLayout)
+            {
+                // Fit tall antennae and winter hats below the logotype. Recalculate
+                // on outfit changes only, never by sampling a skinned mesh per frame.
+                float height=CourierVisualBounds.Measure(renderers).max.y-rig.transform.position.y;
+                heightLimit=Mathf.Min(.485f,.279f*(2*ViewHalfHeight)/Mathf.Max(BodyHeight,height));
+            }
             if (portraitLayout)
             {
                 Bounds full = CourierVisualBounds.Measure(renderers);
@@ -144,11 +155,22 @@ namespace RadioArchipelago.UI
             }
             if (lighting != null) { lighting.SetActive(false); Destroy(lighting); }
             lighting = new GameObject("Courier lighting"); lighting.transform.SetParent(rig.transform, false);
-            lighting.AddComponent<CourierLightingRig>().Initialize(selection.Lighting, actor, Vector3.forward, 1 << 12);
+            lighting.AddComponent<CourierLightingRig>().Initialize(selection.Lighting, actor, Vector3.forward, 1 << 12, portrait:true);
         }
 
         private void SelectionChanged()
         {
+            previewOnly = null;
+            if (!isActiveAndEnabled) { rebuildPending = true; return; }
+            Rebuild();
+        }
+
+        // Preview the included pack without writing to the wardrobe or changing
+        // the character bound to the gameplay controller.
+        internal void ShowPreviewOnly(CourierDefinition definition)
+        {
+            if (portraitLayout || previewOnly == definition) return;
+            previewOnly = definition;
             if (!isActiveAndEnabled) { rebuildPending = true; return; }
             Rebuild();
         }
@@ -158,7 +180,7 @@ namespace RadioArchipelago.UI
             if (actor == null) return;
             float t=Time.unscaledTime;
             actor.transform.localPosition = restPosition;
-            actor.transform.localRotation = restRotation * Quaternion.Euler(0, Mathf.Sin(t*.55f)*5, Mathf.Sin(t*1.1f)*1.5f);
+            actor.transform.localRotation = restRotation * CourierMotion.MenuSway(t);
         }
 
         private void LateUpdate()
@@ -181,7 +203,7 @@ namespace RadioArchipelago.UI
             var rect = background.rect;
             var anchor = LandingPadAnchor;
             var support = background.TransformPoint(new Vector3(Mathf.Lerp(rect.xMin, rect.xMax, anchor.x), Mathf.Lerp(rect.yMin, rect.yMax, anchor.y), 0));
-            float size = rect.width * ImageWidthFraction;
+            float size = Mathf.Min(rect.width * ImageWidthFraction, rect.height * heightLimit);
             var dimensions = new Vector2(size, size);
             if (image.rectTransform.sizeDelta != dimensions) image.rectTransform.sizeDelta = dimensions;
             if (image.rectTransform.position != support) image.rectTransform.position = support;

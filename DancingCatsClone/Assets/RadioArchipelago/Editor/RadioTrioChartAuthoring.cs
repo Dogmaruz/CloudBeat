@@ -4,8 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using UnityEditor;
 using UnityEngine;
 
@@ -56,11 +56,11 @@ namespace RadioArchipelago.Editor
                 throw new InvalidDataException("Radio Trio requires both locally measured vocal and instrumental evidence from its exported Unity PCM before generation.");
 
             var customs = File.Exists(CatalogPath)
-                ? RecoveredCatalog.FromJsonArray<SongRecord>(File.ReadAllText(CatalogPath))
+                ? MusicLibrary.FromJsonArray<SongRecord>(File.ReadAllText(CatalogPath))
                 : Array.Empty<SongRecord>();
             var options = new AudioChartGenerator.Options
             {
-                catalogId = AudioChartGenerator.ResolveCatalogId(SongId, RecoveredCatalog.LoadOriginal(), customs, 20005),
+                catalogId = AudioChartGenerator.ResolveCatalogId(SongId, MusicLibrary.LoadReservedSongs(), customs, 20005),
                 title = "Радио-трио", artist = "Радиоархипелаг",
                 forwardSpeed = 6.5f, delayTime = .6f,
                 includeHolds = true, includeMovingJumps = true, includeBigJumps = true,
@@ -70,7 +70,7 @@ namespace RadioArchipelago.Editor
                 includeMeasuredGapRecovery = true,
                 playableLateralScale = 1.8f, playableMinimumSeparation = 1.40f, playableHoldMinimumSeparation = 1.50f
             };
-            MapTimeline map = AudioChartGenerator.Generate(clip, SongId, options);
+            Beatmap map = AudioChartGenerator.Generate(clip, SongId, options);
             Directory.CreateDirectory(ReviewPath);
             File.WriteAllText(Path.Combine(ReviewPath, "candidate.json"), JsonUtility.ToJson(map, true) + "\n");
             AudioChartGeneratorValidation.ValidateMap(map);
@@ -106,7 +106,7 @@ namespace RadioArchipelago.Editor
 
         // Shared Save serializes every catalog row. Publish only this song's row, retaining
         // every other original byte (including unknown fields, float spelling and whitespace).
-        private static int SavePreservingExistingCatalog(MapTimeline map, AudioClip clip, AudioChartGenerator.Options options)
+        private static int SavePreservingExistingCatalog(Beatmap map, AudioClip clip, AudioChartGenerator.Options options)
         {
             byte[] original = File.Exists(CatalogPath) ? File.ReadAllBytes(CatalogPath) : null;
             try
@@ -138,7 +138,7 @@ namespace RadioArchipelago.Editor
                 if (!preservedRows.SequenceEqual(finalRows, StringComparer.Ordinal))
                     throw new InvalidDataException("Radio Trio authoring changed another custom catalog record.");
                 // Parse the final array before publishing as well as checking exact old row text.
-                RecoveredCatalog.FromJsonArray<SongRecord>(published.TrimStart('\uFEFF'));
+                MusicLibrary.FromJsonArray<SongRecord>(published.TrimStart('\uFEFF'));
                 File.WriteAllBytes(CatalogPath, Encoding.UTF8.GetBytes(published));
                 AssetDatabase.ImportAsset(CatalogPath, ImportAssetOptions.ForceSynchronousImport);
                 return preservedRows.Length;

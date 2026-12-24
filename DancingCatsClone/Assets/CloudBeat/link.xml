@@ -1,0 +1,6 @@
+<linker>
+  <!-- CreatePrimitive(Cylinder) uses this type before the decorative collider is removed. -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+  </assembly>
+</linker>

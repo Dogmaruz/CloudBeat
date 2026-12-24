@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -80,9 +80,9 @@ namespace RadioArchipelago.Editor
                 nature.Dispose();
 
                 // Real immutable chart coordinates guide an otherwise decorative pool.
-                chart = new TextAsset(JsonUtility.ToJson(new MapTimeline { elements = new[] {
-                    new MapElement { id = 0, pos = new Vector3(-.8f, 0, 439) },
-                    new MapElement { id = 1, pos = new Vector3(.9f, 0, 453) } } }));
+                chart = new TextAsset(JsonUtility.ToJson(new Beatmap { elements = new[] {
+                    new PadNote { id = 0, pos = new Vector3(-.8f, 0, 439) },
+                    new PadNote { id = 1, pos = new Vector3(.9f, 0, 453) } } }));
                 stage.Chart = chart; stage.DistanceScale = 1; stage.LateralScale = 2;
                 ranges.SetValue(stage, Array.Empty<Vector2>());
                 nature.Configure(stage, flat);
@@ -92,7 +92,7 @@ namespace RadioArchipelago.Editor
                 {
                     float distance = Value<float>(entries.GetValue(i), "distance");
                     Transform root = Value<Transform>(entries.GetValue(i), "root");
-                    var element = JsonUtility.FromJson<MapTimeline>(chart.text).elements[i];
+                    var element = JsonUtility.FromJson<Beatmap>(chart.text).elements[i];
                     Require(Mathf.Abs(distance - element.pos.z) < .001f, "Cloud must anchor to the actual ordinary landing.");
                     IslandRoute.Frame frame = flat.Evaluate(distance);
                     float lateral = Vector3.Dot(root.position - frame.Position, frame.Right);
@@ -137,7 +137,9 @@ namespace RadioArchipelago.Editor
                     "Default clouds must retain their full uniform five-times-larger scale.");
                 var filter = root.GetComponentInChildren<MeshFilter>(true);
                 var mesh = filter.sharedMesh;
-                Require(mesh.vertexCount > 1000 && mesh.triangles.Length / 3 <= 16000, "Refreshed cloud shell must have a bounded smooth topology.");
+                Require(mesh.vertexCount >= 8 && mesh.triangles.Length / 3 <= 1000 &&
+                    filter.GetComponent<Renderer>().sharedMaterial.GetTexture("_CloudVolume") is Texture3D,
+                    "Each cloud must bound a density volume with a lightweight convex proxy.");
                 Require(filter.transform.localPosition == Vector3.zero && filter.transform.localScale == Vector3.one,
                     "A child transform must not shrink the visible cloud back into the old small envelope.");
                 Require(mesh.bounds.size.x * root.localScale.x >= 9 && mesh.bounds.size.y * root.localScale.y >= 2.5f,

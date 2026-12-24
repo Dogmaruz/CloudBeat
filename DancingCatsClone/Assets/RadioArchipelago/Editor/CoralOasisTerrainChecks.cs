@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -40,7 +40,7 @@ namespace RadioArchipelago.Editor
                 throw new InvalidOperationException("The separate Coral Oasis definition, scenery, chart and elevation must exist first.");
             var route = new IslandRoute(JsonUtility.FromJson<RouteDocument>(definition.RouteJson.text).points,
                 IslandElevationProfile.FromJson(definition.ElevationJson.text));
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             CheckStructureRegression();
             var report = new IslandTerrainClearanceDiagnostics.Report
             {
@@ -50,7 +50,7 @@ namespace RadioArchipelago.Editor
                 scope = "Actual imported Coral Oasis Terrain/Cliffs/Rocks triangles, both windings. Entire closed route at 0.25m stations across full steering plus tile rim, every native moving lane envelope, real long-support mesh vertices and interior floor stations. No first-island assets or reference charts are changed. A passing native collision run alone does not establish terrain clearance."
             };
             var index = new IslandTerrainClearanceDiagnostics.HeightIndex(definition.Prefab, report);
-            float width = NativeRhythmRules.HorizontalLimit * definition.LateralScale + .75f;
+            float width = JumpPhysics.HorizontalLimit * definition.LateralScale + .75f;
             for (float distance = 0; distance < route.Length; distance += .25f)
             {
                 var frame = route.Evaluate(distance);
@@ -189,7 +189,7 @@ namespace RadioArchipelago.Editor
         { if (!condition) throw new InvalidOperationException(message); }
 
         private static void ObserveSpan(IslandTerrainClearanceDiagnostics.HeightIndex index, IslandTerrainClearanceDiagnostics.Report report,
-            IslandRoute route, IslandStageDefinition definition, MapElement element, float end)
+            IslandRoute route, IslandStageDefinition definition, PadNote element, float end)
         {
             var body = new IslandHoldSurface(route, definition, element.pos.z, end, element.pos.x, element.pos.y, NativeSpanHalfWidth);
             try
@@ -222,7 +222,7 @@ namespace RadioArchipelago.Editor
         }
 
         private static void ObserveRound(IslandTerrainClearanceDiagnostics.HeightIndex index, IslandTerrainClearanceDiagnostics.Report report,
-            IslandRoute route, IslandStageDefinition definition, MapElement element)
+            IslandRoute route, IslandStageDefinition definition, PadNote element)
         {
             int phases = element.updateType == 3 || element.updateType == 1 ? 33 : 1;
             for (int phase = 0; phase < phases; phase++)

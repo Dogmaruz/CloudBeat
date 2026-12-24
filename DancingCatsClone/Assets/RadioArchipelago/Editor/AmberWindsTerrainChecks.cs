@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -44,7 +44,7 @@ namespace RadioArchipelago.Editor
                 throw new InvalidOperationException("The separate Amber Winds definition, scenery, chart and elevation must exist first.");
             var route = new IslandRoute(JsonUtility.FromJson<RouteDocument>(definition.RouteJson.text).points,
                 IslandElevationProfile.FromJson(definition.ElevationJson.text));
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             RunRegressionChecks();
             var report = new IslandTerrainClearanceDiagnostics.Report
             {
@@ -54,7 +54,7 @@ namespace RadioArchipelago.Editor
                 scope = "Actual imported Amber Winds Terrain/Cliffs/Rocks triangles, both windings. Entire closed route at 0.25m stations across full steering plus tile rim, every native moving lane envelope, real long-support mesh vertices and interior floor stations. No first-island assets or reference charts are changed. A passing native collision run alone does not establish terrain clearance."
             };
             var index = new IslandTerrainClearanceDiagnostics.HeightIndex(definition.Prefab, report);
-            float width = NativeRhythmRules.HorizontalLimit * definition.LateralScale + .75f;
+            float width = JumpPhysics.HorizontalLimit * definition.LateralScale + .75f;
             for (float distance = 0; distance < route.Length; distance += .25f)
             {
                 var frame = route.Evaluate(distance);
@@ -111,7 +111,7 @@ namespace RadioArchipelago.Editor
                 prefabDependencyHash = AssetDatabase.GetAssetDependencyHash(AssetDatabase.GetAssetPath(definition.Prefab)).ToString(),
                 scope = "Scenery-only actual imported Amber triangles over the entire source route/rawplay elevation at .25m across full steering. Includes solid architecture/wood/metal/bark body volume rays. No chart, song binding, holds, final reward path or saved definition is asserted by this art proof." };
             var index = new IslandTerrainClearanceDiagnostics.HeightIndex(definition.Prefab, report);
-            float width = NativeRhythmRules.HorizontalLimit * definition.LateralScale + .75f;
+            float width = JumpPhysics.HorizontalLimit * definition.LateralScale + .75f;
             for (float distance = 0; distance < route.Length; distance += .25f)
             {
                 var frame = route.Evaluate(distance);
@@ -201,15 +201,15 @@ namespace RadioArchipelago.Editor
 
         private static void ObserveActualFinish(IslandTerrainClearanceDiagnostics.HeightIndex index,
             IslandTerrainClearanceDiagnostics.Report report, StructureReport structures,
-            IslandStageDefinition definition, IslandRoute route, MapTimeline map)
+            IslandStageDefinition definition, IslandRoute route, Beatmap map)
         {
-            MapElement finish = null;
+            PadNote finish = null;
             foreach (var element in map.elements) if (element.kind == "FinishJump") finish = element;
             Require(finish != null && definition.EnableGroundFinish, "The Amber native ground finale is required.");
             var path = new IslandGroundFinishPath(route, definition.StartDistance, definition.DistanceScale, definition.TileElevation,
-                finish.pos.z, finish.pos.z + finish.jumpDistance, finish.pos.z + finish.jumpDistance + 29, definition.FinishExitYaw);
-            float width = NativeRhythmRules.HorizontalLimit * definition.LateralScale + .75f;
-            float begin = definition.StartDistance + path.TakeoffChartZ * definition.DistanceScale;
+                finish.pos.z, finish.pos.z + finish.jumpDistance, finish.pos.z + finish.jumpDistance + 29, definition.FinishTheme);
+            float width = JumpPhysics.HorizontalLimit * definition.LateralScale + .75f;
+            float begin = definition.StartDistance + path.LandingChartZ * definition.DistanceScale;
             float end = definition.StartDistance + path.EndChartZ * definition.DistanceScale;
             for (float distance = begin; distance <= end; distance += .25f)
             {
@@ -217,9 +217,11 @@ namespace RadioArchipelago.Editor
                 for (int lane = 0; lane <= 16; lane++)
                 {
                     float lateral = Mathf.Lerp(-width, width, lane / 16f);
-                    Vector3 bottom = frame.Position + frame.Right * lateral +
-                        Vector3.up * (definition.TileElevation - definition.TileThickness);
-                    Observe(index, report, bottom, finish.sourceIndex, "actual-finish-reserve", 0, distance, lateral, finish.gameTime, true);
+                    var point = frame.Position + frame.Right * lateral;
+                    // The pickups lie on the actual island. No tile thickness or
+                    // free-air margin is expected beneath the running courier.
+                    Require(index.TryHeight(point, false, out float h, out _, out _) &&
+                        Mathf.Abs(h-path.GroundHeight)<.08f,"Finish does not follow the playable soil at "+point);
                     structures.actualFinishFloorSamples++;
                 }
             }
@@ -346,7 +348,7 @@ namespace RadioArchipelago.Editor
         { if (!condition) throw new InvalidOperationException(message); }
 
         private static void ObserveSpan(IslandTerrainClearanceDiagnostics.HeightIndex index, IslandTerrainClearanceDiagnostics.Report report,
-            IslandRoute route, IslandStageDefinition definition, MapElement element, float end)
+            IslandRoute route, IslandStageDefinition definition, PadNote element, float end)
         {
             var body = new IslandHoldSurface(route, definition, element.pos.z, end, element.pos.x, element.pos.y, NativeSpanHalfWidth);
             try
@@ -379,7 +381,7 @@ namespace RadioArchipelago.Editor
         }
 
         private static void ObserveRound(IslandTerrainClearanceDiagnostics.HeightIndex index, IslandTerrainClearanceDiagnostics.Report report,
-            IslandRoute route, IslandStageDefinition definition, MapElement element)
+            IslandRoute route, IslandStageDefinition definition, PadNote element)
         {
             int phases = element.updateType == 3 || element.updateType == 1 ? 33 : 1;
             for (int phase = 0; phase < phases; phase++)

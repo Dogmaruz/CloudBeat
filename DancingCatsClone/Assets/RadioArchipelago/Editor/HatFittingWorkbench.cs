@@ -378,7 +378,7 @@ namespace RadioArchipelago.Editor
         {
             if(catalog?.entries==null||catalog.equipment==null)throw new InvalidDataException("Каталог героев не найден.");
             var heroes=catalog.entries;
-            var hats=catalog.equipment.Where(h=>h!=null&&h.kind==CourierEquipmentKind.Hat).ToArray();
+            var hats=Hats(catalog);
             if(heroes.Length!=10||hats.Length!=7||heroes.Any(h=>h==null||string.IsNullOrEmpty(h.assetId)||h.prefab==null)||
                 hats.Any(h=>string.IsNullOrEmpty(h.id)||h.prefab==null)||heroes.Select(h=>h.assetId).Distinct(StringComparer.Ordinal).Count()!=10||
                 hats.Select(h=>h.id).Distinct(StringComparer.Ordinal).Count()!=7)
@@ -681,7 +681,7 @@ namespace RadioArchipelago.Editor
         static CuratedHatPoseAuthoring.Pose PoseFor(CuratedHatPoseAuthoring.Table table,string hero,string hat) =>
             table.poses.FirstOrDefault(p=>p.hero==hero&&p.hat==hat)??throw new InvalidDataException("Нет исходной позы "+hero+"/"+hat);
         static CourierCatalog Catalog() => AssetDatabase.LoadAssetAtPath<CourierCatalog>(CatalogPath);
-        static CourierEquipmentDefinition[] Hats(CourierCatalog catalog) => catalog.equipment.Where(h=>h.kind==CourierEquipmentKind.Hat).ToArray();
+        static CourierEquipmentDefinition[] Hats(CourierCatalog catalog) => catalog.equipment.Where(CourierHeadphones20261216.IsOriginalHat).ToArray();
         static List<Station> Stations(GameObject root,CourierCatalog catalog)
         {
             if(cachedRoot==root&&cachedStations!=null)return cachedStations;

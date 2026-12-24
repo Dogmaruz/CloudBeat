@@ -22,10 +22,12 @@ namespace RadioArchipelago
         private Part[] antennas = Array.Empty<Part>(), crests = Array.Empty<Part>(), scarves = Array.Empty<Part>(), eyes = Array.Empty<Part>();
         private Pose pose;
         private bool captured, paused, externallyTimedFlight, holdLeft, spinning, nextRideLeft;
-        private bool nextHopLeft = true;
+        private bool nextHopLeft = true, modularArms;
         private float elapsed, phase, facing, facingTarget, flightDuration = .45f, flightProgress;
         private float landingTime = 10, landingStrength, holdDuration = 2.6f;
         private float bodyPitch, bodyRoll, bodyStretch, armLeftLift, armRightLift, footLeftLift, footRightLift;
+        private float shortStep, runPhase, runReach;
+        private Vector3 leftSole, rightSole;
         private float spinAngle, headTilt, bob, finishStartSpin;
         private float hopSide = -1, hopYaw, hopOffset;
         private float turnRate, turnAcceleration, rotorAngle, rotorWorldSpeed, rotorBlend, rotorReturnSpeed;
@@ -33,11 +35,21 @@ namespace RadioArchipelago
         private bool movementCaptured;
         private int blinkIndex = -1;
         private float blinkRest;
-        private enum Pose { Idle, Jump, Hold, Celebrate, FinishHover, FinishDeparture }
+        private enum Pose { Idle, Jump, Hold, Celebrate, FinishRun, FinishDeparture }
 
         public bool ManualSimulation { get; set; }
         public bool IsPaused => paused;
-        public bool IsFinishHover => pose == Pose.FinishHover;
+        public bool IsAirTurn => pose == Pose.Jump && flightDuration >= AirTurnDuration && flightProgress < 1f;
+        internal float AirTime => flightDuration;
+        // This is the animated frame used by ApplyFramePose, including the
+        // full turn, steering, side lean and takeoff/landing compression.
+        internal Transform WingFrame => visual?.node;
+        internal Vector3 WingSocket { get; private set; }
+        public bool IsFinishRun => pose == Pose.FinishRun;
+        public bool IsFinishHover => IsFinishRun;
+        public bool IsMenuDance => pose == Pose.Idle;
+        public static Quaternion MenuSway(float t) =>
+            Quaternion.Euler(0, Mathf.Sin(t*.55f)*5, Mathf.Sin(t*1.1f)*1.5f);
         public bool IsFinishDeparture => pose == Pose.FinishDeparture;
 
 #if UNITY_EDITOR
@@ -87,6 +99,28 @@ namespace RadioArchipelago
             armLeft = Part.Create(rig != null ? rig.leftArm : leftArm, pivot);
             armRight = Part.Create(rig != null ? rig.rightArm : rightArm, pivot);
             footLeft = Part.Create(rig?.leftFoot, pivot); footRight = Part.Create(rig?.rightFoot, pivot);
+            // The modular bodies have one bone from the belly to each sole. They
+            // cannot tuck a knee. Measure this rig in visual metres, not FBX units.
+            shortStep = 0;
+            bool modularRig = TryGetComponent<CourierWardrobeRig>(out var wardrobe);
+            WingSocket = LocateShoulderBlades(modularRig ? wardrobe.profile : null);
+            modularArms = modularRig && armLeft != null && armRight != null;
+            if (footLeft != null && footRight != null && rig.blinkRenderer && modularRig)
+            {
+                float ankle = Mathf.Min(pivot.InverseTransformPoint(footLeft.node.position).y,
+                    pivot.InverseTransformPoint(footRight.node.position).y);
+                shortStep = Mathf.Max(0, ankle * .19f);
+                // The authored rest soles are on the pivot's ground plane. Cache
+                // a sole marker in each ankle's own space, including FBX scale.
+                Vector3 Sole(Transform foot)
+                {
+                    var heel = pivot.InverseTransformPoint(foot.position);
+                    heel.y = 0;
+                    return foot.InverseTransformPoint(pivot.TransformPoint(heel));
+                }
+                leftSole = Sole(footLeft.node);
+                rightSole = Sole(footRight.node);
+            }
             antennaSwivel = Part.Create(rig?.antennaYawPivot, pivot);
             var weighted = rig != null ? WeightedBones(pivot) : null;
             if (rig != null) AddRigidCentroids(rig.antennaChain, weighted);
@@ -100,12 +134,33 @@ namespace RadioArchipelago
             captured = true; return true;
         }
 
+        // Tailoring profiles use the same visual frame and -Z back as the
+        // backpack. Embed the feather roots a little under the shoulder skin.
+        static Vector3 LocateShoulderBlades(CourierMountProfile profile)
+        {
+            if (profile == null) return new Vector3(0,.92f,-.38f);
+            float height = profile.shoulderHeight;
+            float back = -.5f * profile.bodyDepth;
+            float nearest = float.PositiveInfinity;
+            if (profile.bodySections != null)
+                foreach (var slice in profile.bodySections)
+                {
+                    if (slice == null || slice.backZ >= 0) continue;
+                    float distance = Mathf.Abs(slice.height - height);
+                    if (distance >= nearest) continue;
+                    nearest = distance;
+                    back = slice.backZ;
+                }
+            return new Vector3(0, height, back * .78f);
+        }
+
         public void ResetMotion()
         {
             if (!CaptureRestPose()) return;
             elapsed = phase = facing = facingTarget = flightProgress = 0;
             bodyPitch = bodyRoll = bodyStretch = armLeftLift = armRightLift = footLeftLift = footRightLift = 0;
             spinAngle = headTilt = bob = finishStartSpin = 0;
+            runPhase = runReach = 0;
             hopSide = -1; hopYaw = hopOffset = 0; nextHopLeft = true;
             turnRate = turnAcceleration = rotorAngle = rotorWorldSpeed = rotorBlend = rotorReturnSpeed = 0;
             previousPosition = transform.position; movementVelocity = movementAcceleration = Vector3.zero; movementCaptured = true;
@@ -148,15 +203,17 @@ namespace RadioArchipelago
             nextRideLeft = !nextRideLeft;
         }
         public void PlayEnd() { pose = Pose.Celebrate; elapsed = 0; externallyTimedFlight = false; }
-        /// <summary>Looping reward-passage pose; the island alone owns clearance above its meadow.</summary>
-        public void PlayFinishHover()
+        public void PlayFinishHover() => PlayFinishRun();
+        /// <summary>Face the route and run through the pickups until the celebration takes over.</summary>
+        public void PlayFinishRun()
         {
-            // Settle the previous flight's heading by its shortest arc, then
-            // collect looking forward along the meadow with a quiet hover.
+            // Settle the previous flight's heading by its shortest arc.
             finishStartSpin = Mathf.DeltaAngle(0, facing + spinAngle + hopYaw);
             facing = facingTarget = hopYaw = hopOffset = 0;
             spinAngle = finishStartSpin;
-            pose = Pose.FinishHover; elapsed = 0; externallyTimedFlight = false;
+            runPhase = hopSide < 0 ? 0 : Mathf.PI;
+            runReach = 0;
+            pose = Pose.FinishRun; elapsed = 0; externallyTimedFlight = false;
         }
         public void PlayFinishDeparture()
         {
@@ -208,10 +265,10 @@ namespace RadioArchipelago
             elapsed += dt; phase += dt; landingTime += dt;
             if (pose == Pose.Jump && !externallyTimedFlight) flightProgress = elapsed / flightDuration;
             float smooth = 1 - Mathf.Exp(-19 * dt);
-            if (pose == Pose.FinishHover || pose == Pose.FinishDeparture) facing = facingTarget = 0;
+            if (pose == Pose.FinishRun || pose == Pose.FinishDeparture) facing = facingTarget = 0;
             else facing = Mathf.Lerp(facing, facingTarget, 1 - Mathf.Exp(-12 * dt));
             float pitch = 0, roll = Mathf.Sin(phase * 2.1f) * 1.3f, stretch = 0;
-            float liftL = 2, liftR = 2, footL = 0, footR = 0, turn = 0, nod = 0;
+            float liftL = 2, liftR = 2, footL = 0, footR = 0, turn = 0, nod = 0, reach = 0;
             float height = Mathf.Sin(phase * 3.2f) * .012f, wind = 0, rotorDemand = 0, rotorDirection = -1;
             hopYaw = hopOffset = 0;
             switch (pose)
@@ -252,15 +309,27 @@ namespace RadioArchipelago
                     roll += -hopSide * 12 * weight;
                     hopYaw = hopSide * 16 * weight;
                     hopOffset = hopSide * .03f * weight;
-                    // The reference cat uses simultaneous mirrored shoulder strokes at four Hz.
-                    // Keep that timing and eased stroke, retargeted to the couriers' short paws.
-                    float strokePhase = Mathf.Repeat(elapsed * 4, 1);
-                    float stroke = strokePhase < .52f ? Mathf.SmoothStep(0, 1, strokePhase / .52f)
-                        : 1 - Mathf.SmoothStep(0, 1, (strokePhase - .52f) / .48f);
-                    float flightBlend = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, .06f, p))
-                        * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.91f, 1, p)));
-                    float strokeRange = Mathf.Lerp(42, 70, longFlight);
-                    liftL = liftR = Mathf.Lerp(8, -10 + stroke * strokeRange, flightBlend);
+                    if (modularArms)
+                    {
+                        // The modular arms start 55 degrees below horizontal. Open
+                        // both past the shoulders, then sweep back down before the
+                        // landing. Even a quick hop gets one complete wingbeat.
+                        int beats = Mathf.Max(1, Mathf.RoundToInt(flightDuration * 3.25f));
+                        float wing = Mathf.Repeat(p * beats, 1);
+                        float spread = wing < .46f ? Mathf.SmoothStep(0, 1, wing / .46f)
+                            : Mathf.SmoothStep(1, 0, (wing - .46f) / .54f);
+                        liftL = liftR = Mathf.Lerp(7, 81, spread);
+                    }
+                    else
+                    {
+                        // Legacy rigid paws use a different rest angle.
+                        float strokePhase = Mathf.Repeat(elapsed * 4, 1);
+                        float stroke = strokePhase < .52f ? Mathf.SmoothStep(0, 1, strokePhase / .52f)
+                            : 1 - Mathf.SmoothStep(0, 1, (strokePhase - .52f) / .48f);
+                        float flightBlend = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, .06f, p))
+                            * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.91f, 1, p)));
+                        liftL = liftR = Mathf.Lerp(8, -10 + stroke * Mathf.Lerp(42, 70, longFlight), flightBlend);
+                    }
                     float plantedFoot = airborne * .012f;
                     float freeFoot = airborne * Mathf.Lerp(.14f, .18f, longFlight);
                     footL = hopSide < 0 ? plantedFoot : freeFoot;
@@ -292,37 +361,57 @@ namespace RadioArchipelago
                     footL = Mathf.Max(0, Mathf.Sin(elapsed * 7)) * .06f; footR = Mathf.Max(0, -Mathf.Sin(elapsed * 7)) * .06f;
                     nod = Mathf.Sin(elapsed * 5) * 5;
                     break;
-                case Pose.FinishHover:
+                case Pose.FinishRun:
                     turn = finishStartSpin * (1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / .35f)));
-                    height = .04f + Mathf.Sin(elapsed * 4.2f) * .025f;
-                    roll = Mathf.Sin(elapsed * 2.8f) * 3;
-                    pitch = -3; stretch = Mathf.Sin(elapsed * 7) * .035f;
-                    liftL = 26 + Mathf.Sin(elapsed * 4.2f) * 6;
-                    liftR = 26 - Mathf.Sin(elapsed * 4.2f) * 6;
-                    footL = .025f + Mathf.Max(0, Mathf.Sin(elapsed * 4.2f)) * .015f;
-                    footR = .025f + Mathf.Max(0, -Mathf.Sin(elapsed * 4.2f)) * .015f;
-                    nod = -3; wind = 12; rotorDemand = 1;
+                    // Drag the planted foot backwards while the free foot swings
+                    // past it. Shift weight onto the planted side, twice per stride.
+                    float cadence = Mathf.Lerp(1.7f, 2.3f, Mathf.Abs(movementVelocity.z) / 12);
+                    runPhase += dt * cadence * 2 * Mathf.PI;
+                    float step = Mathf.Sin(runPhase), push = step * step;
+                    reach = Mathf.Cos(runPhase);
+                    footL = step < 0 ? .15f * push : 0;
+                    footR = step > 0 ? .15f * push : 0;
+                    roll = -(footLeft?.ShoulderSide ?? -1) * 5 * step;
+                    height = .046f * push;
+                    pitch = 6 - push * 2; stretch = .08f * (2 * push - 1);
+                    liftL = 9 + step * 5; liftR = 9 - step * 5;
+                    nod = -4 - 2 * push; wind = 16;
                     break;
                 case Pose.FinishDeparture:
                     pitch = -16 * Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / .4f));
                     roll = Mathf.Sin(elapsed * 5) * 1.5f;
                     stretch = .12f * Gaussian(elapsed, .17f, .15f);
-                    liftL = liftR = 35 + Mathf.Sin(elapsed * 16) * 8;
+                    liftL = liftR = (shortStep > 0 ? 27 : 35) + Mathf.Sin(elapsed * 16) * 8;
                     footL = footR = .12f;
                     nod = -4; wind = 20; rotorDemand = 1;
                     break;
+            }
+            if (shortStep > 0)
+            {
+                // Lift the unloaded foot on the high side of the sway. Lifting
+                // the supporting foot instead cancels the visible dance step.
+                if (pose == Pose.Idle || pose == Pose.Celebrate)
+                {
+                    if (footLeft.ShoulderSide < 0) (footL, footR) = (footR, footL);
+                }
+                // Soft travel limits preserve the timing and small toe taps while
+                // keeping even the longest arc within the ankle's range.
+                footL = shortStep * 1.25f * footL / (.05f + footL);
+                footR = shortStep * 1.25f * footR / (.05f + footR);
             }
             bodyPitch = Mathf.Lerp(bodyPitch, pitch, smooth); bodyRoll = Mathf.Lerp(bodyRoll, roll, smooth);
             // Flight progress is already an eased, authoritative visual clock.
             // Filtering a .30 s arc again erased its interior compression.
             bodyStretch = pose == Pose.Jump ? stretch : Mathf.Lerp(bodyStretch, stretch, smooth);
-            // A slow body blend erased the four-Hz paw strokes. The short shoulder gesture
+            // A slow body blend erased the wingbeats. The short shoulder gesture
             // follows its own response while takeoff/landing still ease into the pose.
             float armBlend = 1 - Mathf.Exp(-(pose == Pose.Jump ? 70 : 19) * dt);
             armLeftLift = Mathf.Lerp(armLeftLift, liftL, armBlend); armRightLift = Mathf.Lerp(armRightLift, liftR, armBlend);
-            footLeftLift = Mathf.Lerp(footLeftLift, footL, smooth); footRightLift = Mathf.Lerp(footRightLift, footR, smooth);
+            float stepBlend = IsFinishRun ? 1 - Mathf.Exp(-55 * dt) : smooth;
+            runReach = Mathf.Lerp(runReach, reach, stepBlend);
+            footLeftLift = Mathf.Lerp(footLeftLift, footL, stepBlend); footRightLift = Mathf.Lerp(footRightLift, footR, stepBlend);
             headTilt = Mathf.Lerp(headTilt, nod, smooth); bob = Mathf.Lerp(bob, height, smooth);
-            if (pose == Pose.Hold || pose == Pose.FinishHover || pose == Pose.FinishDeparture || pose == Pose.Jump && flightDuration >= AirTurnDuration) spinAngle = turn;
+            if (pose == Pose.Hold || pose == Pose.FinishRun || pose == Pose.FinishDeparture || pose == Pose.Jump && flightDuration >= AirTurnDuration) spinAngle = turn;
             else spinAngle = Mathf.Lerp(Mathf.DeltaAngle(0, spinAngle), 0, 1 - Mathf.Exp(-13 * dt));
             float yawDelta = Mathf.DeltaAngle(previousYaw, facing + spinAngle + hopYaw);
             float previousRate = turnRate;
@@ -370,18 +459,36 @@ namespace RadioArchipelago
 
         private void ApplyPose()
         {
-            ApplyFramePose();
-            armLeft?.Rotate(-Mathf.Sin(phase * 3) * 3, 0, armLeftLift * armLeft.ShoulderSide);
-            armRight?.Rotate(Mathf.Sin(phase * 3) * 3, 0, armRightLift * armRight.ShoulderSide);
-            if (footLeft != null) { footLeft.Rotate(-footLeftLift * 130, 0, -bodyRoll * .4f); footLeft.Lift(footLeftLift); }
-            if (footRight != null) { footRight.Rotate(-footRightLift * 130, 0, -bodyRoll * .4f); footRight.Lift(footRightLift); }
+            float height = ApplyFramePose();
+            float armSwing = 23 * runReach - Mathf.Sin(phase * 3) * 3;
+            armLeft?.Rotate(armSwing, 0, armLeftLift * armLeft.ShoulderSide);
+            armRight?.Rotate(-armSwing, 0, armRightLift * armRight.ShoulderSide);
+            float toePitch = shortStep > 0 ? -58 : -130;
+            float bank = -bodyRoll * (IsFinishRun ? 1 : shortStep > 0 ? .24f : .4f);
+            float lean = IsFinishRun ? bodyPitch : 0;
+            float stride = shortStep * .8f * runReach;
+            if (footLeft != null) { footLeft.Rotate(footLeftLift * toePitch - lean, 0, bank); footLeft.Lift(footLeftLift, stride); }
+            if (footRight != null) { footRight.Rotate(footRightLift * toePitch - lean, 0, bank); footRight.Lift(footRightLift, -stride); }
+            if (shortStep > 0)
+            {
+                footLeft.PreserveSize(height); footRight.PreserveSize(height);
+                armLeft?.PreserveSize(height); armRight?.PreserveSize(height);
+                if (IsFinishRun)
+                {
+                    // Cancel only the vertical visual drift introduced by lean,
+                    // squash and foot transfer. The route and colliders stay authoritative.
+                    float sole = Mathf.Min(transform.InverseTransformPoint(footLeft.node.TransformPoint(leftSole)).y,
+                        transform.InverseTransformPoint(footRight.node.TransformPoint(rightSole)).y);
+                    visual.node.position -= transform.TransformVector(Vector3.up * sole);
+                }
+            }
             ApplyChains(antennas); ApplyChains(crests); ApplyChains(scarves);
             float blink = BlinkAmount();
             foreach (var eye in eyes) eye.node.localScale = Vector3.Scale(eye.scale, new Vector3(1, Mathf.Lerp(1, .045f, blink), 1));
             if (blinkIndex >= 0 && rig?.blinkRenderer != null)
                 rig.blinkRenderer.SetBlendShapeWeight(blinkIndex, Mathf.Lerp(blinkRest, 100, blink));
         }
-        private void ApplyFramePose()
+        private float ApplyFramePose()
         {
             float impact = ImpactCompression(), flightShape = bodyStretch;
             // The next arc starts at the contact itself. Its positive takeoff
@@ -389,12 +496,14 @@ namespace RadioArchipelago
             if (pose == Pose.Jump && flightShape > 0 && impact > 0)
                 flightShape *= 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01(impact / .09f));
             float stretch = Mathf.Clamp(flightShape - impact, -.24f, .16f);
+            if (shortStep > 0) stretch *= .20f;
             visual.node.localPosition = visual.position + visual.rotation * new Vector3(hopOffset, bob, 0);
             visual.node.localRotation = visual.rotation * Quaternion.Euler(bodyPitch, facing + spinAngle + hopYaw, bodyRoll);
             float width = 1 / Mathf.Sqrt(1 + stretch);
             visual.node.localScale = Vector3.Scale(visual.scale, new Vector3(width, 1 + stretch, width));
             head?.Rotate(headTilt, 0, -bodyRoll * .15f);
             antennaSwivel?.RotateAroundFrameAxis(rotorAngle, rig != null ? rig.antennaSpinAxis : Vector3.up);
+            return 1 + stretch;
         }
         private float ImpactCompression()
         {
@@ -603,7 +712,7 @@ namespace RadioArchipelago
             public readonly Vector3 position, scale;
             public readonly Quaternion rotation;
             public readonly float ShoulderSide;
-            private readonly Vector3 rightAxis, upAxis, forwardAxis, parentUp;
+            private readonly Vector3 rightAxis, upAxis, forwardAxis, parentUp, parentForward;
             private Vector3 inertialRight, inertialUp, inertialForward;
             private Quaternion inertialFrameRotation;
             public Transform chainAnchor;
@@ -627,6 +736,9 @@ namespace RadioArchipelago
                 parentUp = target.parent != null
                     ? target.parent.InverseTransformVector(frame.TransformVector(Vector3.up))
                     : frame.TransformVector(Vector3.up);
+                parentForward = target.parent != null
+                    ? target.parent.InverseTransformVector(frame.TransformVector(Vector3.forward))
+                    : frame.TransformVector(Vector3.forward);
             }
             public static Part Create(Transform target, Transform frame) => target != null ? new Part(target, frame) : null;
             public void Rotate(float pitch, float yaw, float roll)
@@ -664,7 +776,20 @@ namespace RadioArchipelago
                 }
                 node.localRotation = rotation * bendRotation;
             }
-            public void Lift(float amount) => node.localPosition = position + parentUp * amount;
+            public void Lift(float amount, float forward) => node.localPosition = position + parentUp * amount + parentForward * forward;
+            public void PreserveSize(float height)
+            {
+                // The body squashes vertically and expands equally in X and Z.
+                // Undo the inherited change of length along each posed bone axis.
+                // Always start from the captured rest scale to avoid frame drift.
+                Vector3 up = Quaternion.Inverse(node.localRotation) * parentUp.normalized;
+                float widthSquared = 1 / height;
+                float delta = height * height - widthSquared;
+                node.localScale = new Vector3(
+                    scale.x / Mathf.Sqrt(widthSquared + delta * up.x * up.x),
+                    scale.y / Mathf.Sqrt(widthSquared + delta * up.y * up.y),
+                    scale.z / Mathf.Sqrt(widthSquared + delta * up.z * up.z));
+            }
             public void Reset()
             {
                 if (node == null) return;

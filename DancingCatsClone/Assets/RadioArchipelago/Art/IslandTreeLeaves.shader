@@ -23,6 +23,7 @@ Shader "RadioArchipelago/Island Tree Leaves"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
+        #include "IslandWeathering.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor, _TransmissionTint;
             float4 _WindDirection;
@@ -90,7 +91,8 @@ Shader "RadioArchipelago/Island Tree Leaves"
             normalWS = TransformObjectToWorldNormal(input.normalOS);
             float2 windAxis = _WindDirection.xz;
             windAxis *= rsqrt(max(dot(windAxis, windAxis), .0001));
-            float phase = _Time.y * _WindSpeed + dot(positionWS.xz, float2(.27,.19)) * _WindScale;
+            float time = _RA_WeatherParams.x > .5 ? _RA_WeatherParams.z : _Time.y;
+            float phase = time * _WindSpeed - dot(positionWS.xz, float2(.27,.19)) * _WindScale;
             float wave = sin(phase) * .72 + sin(phase * 1.73 + positionWS.z * .31) * .28;
             // Vertex alpha is wind weight, never transparency. Root alpha 0
             // pins each leaf; squared weight gives tips a gentle curved sway.
@@ -155,6 +157,9 @@ Shader "RadioArchipelago/Island Tree Leaves"
             LeafClipClearView(input.positionWS, input.positionCS.xy);
             half3 normal = normalize(input.normalWS);
             if (_Cull < .5) normal *= IS_FRONT_VFACE(face, 1, -1) * GetOddNegativeScale();
+            half3 bladeNormal = normal;
+            if (_RA_WeatherParams.x > .5)
+                normal = normalize(normal + half3(0, .63h, 0));
             InputData data = (InputData)0;
             data.positionWS = input.positionWS;
             data.normalWS = normal;
@@ -168,7 +173,16 @@ Shader "RadioArchipelago/Island Tree Leaves"
             // Keep the authored vertex palette. Veins and mottling only change
             // value subtly; the curved mesh supplies the real leaf silhouette.
             surface.albedo = max(input.color, .002) * _BaseColor.rgb;
-            surface.albedo *= 1 + LeafVeins(input.uv) * _VeinStrength + LeafMottle(input.uv) * _MottleStrength;
+            half veins = LeafVeins(input.uv) * _VeinStrength;
+            if (_RA_WeatherParams.x > .5)
+            {
+                half4 wash = WeatherAt(input.positionWS.xz * .047 + input.positionWS.y * float2(.032, .027));
+                half gold = saturate(.80h * wash.r + .26h * input.uv.y);
+                half3 shade = surface.albedo * half3(.74h, .94h, .92h) + half3(.008h, .027h, .013h);
+                half3 tip = surface.albedo * half3(1.33h, 1.31h, .94h) + half3(.061h, .074h, .009h);
+                surface.albedo = lerp(shade, tip, gold) * (.93h + .14h * wash.g + veins);
+            }
+            else surface.albedo *= 1 + veins + LeafMottle(input.uv) * _MottleStrength;
             surface.alpha = 1;
             surface.metallic = 0;
             surface.smoothness = _Smoothness;
@@ -176,7 +190,7 @@ Shader "RadioArchipelago/Island Tree Leaves"
             surface.occlusion = 1;
             half4 result = UniversalFragmentPBR(data, surface);
             Light sun = GetMainLight();
-            half backlit = saturate(dot(-normal, sun.direction));
+            half backlit = saturate(dot(-bladeNormal, sun.direction));
             // Pay for the transmission shadow lookup only on backlit surfaces.
             [branch] if (backlit > .01h && _TransmissionStrength > .001)
             {
@@ -192,6 +206,8 @@ Shader "RadioArchipelago/Island Tree Leaves"
                     result.rgb += surface.albedo * _TransmissionTint.rgb * sun.color * transmission;
                 }
             }
+            if (_RA_WeatherParams.x > .5)
+                result.rgb += surface.albedo * half3(.22h, .27h, .18h) * (.8h + .36h * backlit);
             result.rgb = MixFog(result.rgb, input.fog);
             return result;
         }

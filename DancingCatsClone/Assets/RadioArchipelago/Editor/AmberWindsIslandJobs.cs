@@ -3,8 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -71,7 +71,7 @@ namespace RadioArchipelago.Editor
                 // Opening a different scene may unload an asset not referenced by that scene yet.
                 definition = LoadDefinition();
                 if (definition == null) throw new InvalidOperationException("Reload the saved fourth-island definition after changing scenes.");
-                var game = Object.FindAnyObjectByType<OriginalPlayController>();
+                var game = Object.FindAnyObjectByType<IslandRun>();
                 var stage = Object.FindAnyObjectByType<IslandStagePresentation>();
                 if (game == null || stage == null) throw new InvalidOperationException("The copied gameplay entry points are missing.");
                 stage.Configure(game, definition); game.SetIslandStage(stage); ConfigureLight(scene);
@@ -238,7 +238,7 @@ namespace RadioArchipelago.Editor
         {
             var source = AssetDatabase.LoadAssetAtPath<TextAsset>(RadioTrioChartAuthoring.BaseChartPath);
             if (source == null) throw new FileNotFoundException("The approved Radio Trio generated chart is unavailable.");
-            var map = JsonUtility.FromJson<MapTimeline>(source.text);
+            var map = JsonUtility.FromJson<Beatmap>(source.text);
             if (map.id != RadioTrioChartAuthoring.SongId || map.audio == null || map.audio.rawSha256 != RadioTrioChartAuthoring.SourceSha256)
                 throw new InvalidDataException("Amber Winds requires the chart of the approved Radio Trio recording.");
             string chart = JsonUtility.ToJson(IslandChartAuthoring.Create(source.text, true), true);
@@ -324,6 +324,7 @@ namespace RadioArchipelago.Editor
                 if (crystal) material.SetFloat("_EmissionStrength", .22f);
                 if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", name.Contains("Metal") ? .65f : 0);
                 if (material.HasProperty("_Road")) material.SetFloat("_Road", 0);
+                IslandAbyssJobs.SetSurfaceKind(material);
                 if (material.HasProperty("_ProtectGameplaySurface"))
                     material.SetFloat("_ProtectGameplaySurface", name.Contains("Terrain") || name.Contains("Cliffs") ? 1 : 0);
                 if (material.HasProperty("_DetailMap"))
@@ -384,7 +385,7 @@ namespace RadioArchipelago.Editor
                 approvedMusic = definition.SongId == RadioTrioChartAuthoring.SongId, fullSizeTiles = definition.UniformRoundTiles,
                 sourceAudio = RadioTrioChartAuthoring.SourceSha256, minimumHeight = float.MaxValue };
             RadioTrioChartAuthoring.LoadSource();
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             AudioChartGeneratorValidation.ValidateMap(map); IslandOpeningChecks.VerifyOpening(map);
             var result = Build(definition);
             if (!result.Report.musicalTimingPreserved || result.ChartJson != definition.Chart.text || result.ElevationJson != definition.ElevationJson.text)
@@ -496,7 +497,7 @@ namespace RadioArchipelago.Editor
         public static bool VerifyEarlierIslands(bool allowUnpublishedSong = false)
         {
             const string before = "../Docs/Design/RadioArchipelago/Island04AmberWinds/Implementation20261102/Before/";
-            var records = RecoveredCatalog.FromJsonArray<Preserved>(File.ReadAllText(before + "preserved-existing.json"));
+            var records = MusicLibrary.FromJsonArray<Preserved>(File.ReadAllText(before + "preserved-existing.json"));
             string project = Path.GetFullPath(".").Replace('\\','/');
             string[] permittedIntegration = {
                 "/Assets/Resources/RadioArchipelago/IslandMenuCatalog.asset",

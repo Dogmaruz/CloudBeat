@@ -1,6 +1,0 @@
-__pycache__/
-*.pyc
-*.onnx
-*.npz
-*.wav
-*.f32

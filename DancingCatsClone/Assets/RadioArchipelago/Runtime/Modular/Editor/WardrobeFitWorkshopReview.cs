@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.UI;
 using UnityEditor;
 using UnityEngine;
@@ -83,7 +83,7 @@ namespace RadioArchipelago.Editor
                 foreach (CourierEquipmentKind kind in Enum.GetValues(typeof(CourierEquipmentKind)))
                     keys.Add("RadioArchipelago.v1.outfit." + hero.id + "." + kind);
             var backup = new Backup {integers = keys.Select(k => new Preference {key=k, exists=PlayerPrefs.HasKey(k),value=PlayerPrefs.GetInt(k)}).ToArray(),
-                hadProfile=PlayerPrefs.HasKey(OriginalProgression.SaveKey),profile=PlayerPrefs.GetString(OriginalProgression.SaveKey, "")};
+                hadProfile=PlayerPrefs.HasKey(PlayerJourney.SaveKey),profile=PlayerPrefs.GetString(PlayerJourney.SaveKey, "")};
             SessionState.SetString(Key+".backup", JsonUtility.ToJson(backup));
             SessionState.SetString(Key+".phase", phase); SessionState.SetBool(Key+".all", all);
             SessionState.SetFloat(Key+".deadline", (float)EditorApplication.timeSinceStartup+600);
@@ -115,8 +115,8 @@ namespace RadioArchipelago.Editor
                 if (EditorApplication.timeSinceStartup>SessionState.GetFloat(Key+".deadline",float.MaxValue)) throw new TimeoutException("Workshop proof timed out.");
                 if (++wait<8) return; wait=0;
                 if (ui==null) ui=UnityEngine.Object.FindAnyObjectByType<RadioMenuPresenter>();
-                var game=UnityEngine.Object.FindAnyObjectByType<OriginalPlayController>();
-                if (ui==null || ui.UICanvas==null || game==null || game.Phase!=ClonePhase.Menu) return;
+                var game=UnityEngine.Object.FindAnyObjectByType<IslandRun>();
+                if (ui==null || ui.UICanvas==null || game==null || game.Phase!=RunPhase.Menu) return;
                 if (report==null) { Initialize(); return; }
                 if (index>=cases.Count) { Finish(true,"Real workshop outfit proofs and pointer gestures completed."); return; }
                 var current=cases[index];
@@ -243,14 +243,14 @@ namespace RadioArchipelago.Editor
             {
                 foreach(var item in backup.integers)
                     if(item.exists)PlayerPrefs.SetInt(item.key,item.value);else PlayerPrefs.DeleteKey(item.key);
-                if(backup.hadProfile)PlayerPrefs.SetString(OriginalProgression.SaveKey,backup.profile);else PlayerPrefs.DeleteKey(OriginalProgression.SaveKey);
+                if(backup.hadProfile)PlayerPrefs.SetString(PlayerJourney.SaveKey,backup.profile);else PlayerPrefs.DeleteKey(PlayerJourney.SaveKey);
                 PlayerPrefs.Save();
             }
             var saved=JsonUtility.FromJson<Report>(SessionState.GetString(Key+".report","{}"));
             if(saved==null)saved=new Report{passed=false,details="Proof interrupted."};
             saved.phase=SessionState.GetString(Key+".phase","Unknown");
             saved.preferencesRestored=backup!=null&&backup.integers.All(p=>PlayerPrefs.HasKey(p.key)==p.exists&&(!p.exists||PlayerPrefs.GetInt(p.key)==p.value))&&
-                PlayerPrefs.HasKey(OriginalProgression.SaveKey)==backup.hadProfile&&(!backup.hadProfile||PlayerPrefs.GetString(OriginalProgression.SaveKey)==backup.profile);
+                PlayerPrefs.HasKey(PlayerJourney.SaveKey)==backup.hadProfile&&(!backup.hadProfile||PlayerPrefs.GetString(PlayerJourney.SaveKey)==backup.profile);
             if(!saved.preferencesRestored){saved.passed=false;saved.details+=" Cosmetic preferences did not restore exactly.";}
             var folder=Path.Combine(Root,saved.phase);Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder,"report.json"),JsonUtility.ToJson(saved,true));

@@ -1,1 +1,0 @@
-All six runtime-tested map SHA256 values unchanged after publication-only dispatch fix.

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using Unity.Collections;
 using UnityEditor;
@@ -64,7 +64,7 @@ namespace RadioArchipelago.Editor
             var definition = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(IslandAbyssJobs.DefinitionPath);
             var route = new IslandRoute(JsonUtility.FromJson<RouteDocument>(definition.RouteJson.text).points,
                 IslandElevationProfile.FromJson(definition.ElevationJson.text));
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             var index = new HeightIndex(definition.Prefab, new Report());
             var result = new SightlineReport { checkedUtc = DateTime.UtcNow.ToString("O"),
                 definitionDependencyHash = AssetDatabase.GetAssetDependencyHash(IslandAbyssJobs.DefinitionPath).ToString() };
@@ -107,13 +107,13 @@ namespace RadioArchipelago.Editor
             var definition = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(IslandAbyssJobs.DefinitionPath);
             var route = new IslandRoute(JsonUtility.FromJson<RouteDocument>(definition.RouteJson.text).points,
                 IslandElevationProfile.FromJson(definition.ElevationJson.text));
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             var report = new Report { checkedUtc = DateTime.UtcNow.ToString("O"),
                 prefabDependencyHash = AssetDatabase.GetAssetDependencyHash(AssetDatabase.GetAssetPath(definition.Prefab)).ToString(),
                 definitionDependencyHash = AssetDatabase.GetAssetDependencyHash(IslandAbyssJobs.DefinitionPath).ToString() };
             var index = new HeightIndex(definition.Prefab, report);
             // Includes an ordinary disc rim outside the most extreme native input lane.
-            float width = NativeRhythmRules.HorizontalLimit * definition.LateralScale + .67f;
+            float width = JumpPhysics.HorizontalLimit * definition.LateralScale + .67f;
             for (float s = 0; s < route.Length; s += .25f)
             {
                 var frame = route.Evaluate(s);

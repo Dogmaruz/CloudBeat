@@ -1,8 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEngine;
 
@@ -21,10 +21,10 @@ namespace RadioArchipelago.Editor
 
         public static void RunChecks()
         {
-            string originalJson = File.ReadAllText(IslandPilotJobs.OriginalMap);
+            string originalJson = File.ReadAllText(LumiLaiChartAuthoring.BaseChartPath);
             var map = IslandChartAuthoring.Create(originalJson);
-            IslandChartAuthoring.Verify(JsonUtility.FromJson<MapTimeline>(originalJson), map);
-            var route = new IslandRoute(JsonUtility.FromJson<RouteDocument>(File.ReadAllText(IslandPilotJobs.ImportPath + "/emerald_route.json")).points);
+            IslandChartAuthoring.Verify(JsonUtility.FromJson<Beatmap>(originalJson), map);
+            var route = new IslandRoute(JsonUtility.FromJson<RouteDocument>(File.ReadAllText(IslandAbyssJobs.ImportPath + "/emerald_abyss_route.json")).points);
             var landings = map.elements.Where(e => e.id == 0 || e.id == 1 || e.id == 4).ToArray();
             var centers = new Vector3[landings.Length];
             var z = new float[landings.Length];

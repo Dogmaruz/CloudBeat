@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -115,7 +115,7 @@ namespace RadioArchipelago.Editor
                         motion.SetFlightProgress(p);
                         // Root translation is an illustrative arc using the production scalar rule.
                         // The real song/route remains authoritative in gameplay.
-                        position.y = NativeRhythmRules.JumpY(0, index == 1 ? .35f : .57f, p);
+                        position.y = JumpPhysics.JumpY(0, index == 1 ? .35f : .57f, p);
                         position.x = (segment % 2 == 0 ? -1 : 1) * Mathf.Sin(p * Mathf.PI) * .12f;
                     }
                     motion.SetFacing(0);

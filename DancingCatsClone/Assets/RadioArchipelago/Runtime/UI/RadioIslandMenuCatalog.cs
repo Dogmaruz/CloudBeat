@@ -1,19 +1,29 @@
 using System;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace RadioArchipelago.UI
 {
-    /// <summary>Direct dependencies for public island selection; no scene loading or destructive catalog filtering.</summary>
+    /// <summary>Lightweight metadata for the island selector and miniature carousel.</summary>
     [CreateAssetMenu(menuName = "Radio Archipelago/Public island menu")]
     public sealed class RadioIslandMenuCatalog : ScriptableObject
     {
         public const string ResourcePath = "RadioArchipelago/IslandMenuCatalog";
         [Serializable] public sealed class Entry
         {
-            public IslandStageDefinition Definition;
+            public string SongId, StageName;
+            public string Address => IslandStageLink.Folder+SongId;
+            public IslandStageDefinition Definition
+            {
+                get
+                {
+                    var link=Resources.Load<IslandStageLink>(Address);
+                    if (!link) throw new InvalidOperationException("Missing island at "+Address);
+                    return link.Resolve(SongId);
+                }
+            }
             public Material Skybox;
             public Color AmbientSky, AmbientEquator, AmbientGround, FogColor, SunColor;
             public float SunIntensity;
@@ -28,9 +38,8 @@ namespace RadioArchipelago.UI
             for (int i = 0; i < Islands.Length; i++)
             {
                 Entry entry = Islands[i];
-                if (entry?.Definition == null || entry.Definition.SongId != RadioIslandMenuPolicy.SongId(i) ||
-                    entry.Definition.Prefab == null || entry.Definition.RouteJson == null || entry.Definition.Chart == null ||
-                    entry.Definition.ElevationJson == null || entry.Skybox == null || entry.SunIntensity <= 0)
+                if (entry == null || entry.SongId != RadioIslandMenuPolicy.SongId(i) ||
+                    string.IsNullOrEmpty(entry.StageName) || entry.Skybox == null || entry.SunIntensity <= 0)
                     throw new InvalidOperationException("Incomplete public island binding at " + i + ".");
             }
         }
@@ -45,7 +54,7 @@ namespace RadioArchipelago.UI
     /// <summary>A menu-owned binding of an existing scene stage and its lighting; disposed with the presentation.</summary>
     internal sealed class RadioIslandMenuWorld : IDisposable
     {
-        private readonly OriginalPlayController game;
+        private readonly IslandRun game;
         private readonly RadioIslandMenuCatalog catalog;
         private readonly Light sun;
         private readonly Material previousSky;
@@ -55,7 +64,7 @@ namespace RadioArchipelago.UI
         private readonly Quaternion previousSunRotation;
         private GameObject ownedStageNode;
 
-        public RadioIslandMenuWorld(OriginalPlayController controller, RadioIslandMenuCatalog content)
+        public RadioIslandMenuWorld(IslandRun controller, RadioIslandMenuCatalog content)
         {
             game = controller ?? throw new ArgumentNullException(nameof(controller));
             catalog = content ?? throw new ArgumentNullException(nameof(content));
@@ -83,9 +92,12 @@ namespace RadioArchipelago.UI
                 stage = ownedStageNode.AddComponent<IslandStagePresentation>();
                 game.SetIslandStage(stage);
             }
-            if (stage.Definition != entry.Definition) stage.Configure(game, entry.Definition);
+            var definition=entry.Definition;
+            if (stage.Definition != definition) stage.Configure(game, definition);
             return true;
         }
+
+        public bool Preview(SongRecord song) => game.PreviewIsland(song, catalog.ForSong(song.id));
 
         public void ApplyLighting(string songId)
         {

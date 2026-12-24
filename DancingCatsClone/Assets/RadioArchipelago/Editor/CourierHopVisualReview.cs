@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -148,8 +148,8 @@ namespace RadioArchipelago.Editor
                     stage = stageName, capturedUtc = DateTime.UtcNow.ToString("o"), unityVersion = Application.unityVersion,
                     motionSourceSha256 = sourceHash, lightingDependencyHash = AssetDatabase.GetAssetDependencyHash(AssetDatabase.GetAssetPath(catalog.lighting)).ToString(),
                     description = "Actual catalog imported skins/materials, CourierMotion manual simulation at 240 Hz, existing CourierLightingRig/profile. " +
-                        "Gameplay instance scale/offset and camera pose/FOV match OriginalPlayController; gameplay images use portrait 9:16. " +
-                        "Disposable stage follows NativeRhythmRules.JumpY at fixed input speed 6.5; camera follows forward motion, diagnostic cameras also follow flight height. " +
+                        "Gameplay instance scale/offset and camera pose/FOV match IslandRun; gameplay images use portrait 9:16. " +
+                        "Disposable stage follows JumpPhysics.JumpY at fixed input speed 6.5; camera follows forward motion, diagnostic cameras also follow flight height. " +
                         "Short hops are consecutive: PlayLanding then PlayJump at the same contact, as in ordinary gameplay. The final contact plays Idle and Landing. " +
                         "No bone overrides, fake poses, saved scene, chart, model, music, collider or project-setting changes. Sheet cells are row-major; labels show cell number and seconds. " +
                         "World AABBs and weighted-foot centroids come from CPU-baked imported vertices. Roll and scale are relative to the bound visual pivot rest pose. " +
@@ -178,11 +178,11 @@ namespace RadioArchipelago.Editor
             var actor = new Actor { stage = Node(scene, "Disposable hop stage " + entry.id) };
             try
             {
-                actor.stage.transform.position = Vector3.up * NativeRhythmRules.GroundOffset;
+                actor.stage.transform.position = Vector3.up * JumpPhysics.GroundOffset;
                 actor.model = UnityEngine.Object.Instantiate(entry.prefab);
                 SceneManager.MoveGameObjectToScene(actor.model, scene);
                 actor.model.transform.SetParent(actor.stage.transform, false);
-                actor.model.transform.localPosition = Vector3.down * NativeRhythmRules.GroundOffset;
+                actor.model.transform.localPosition = Vector3.down * JumpPhysics.GroundOffset;
                 actor.model.transform.localRotation = Quaternion.identity;
                 actor.model.transform.localScale = Vector3.one * GameplayScale;
                 foreach (var node in actor.model.GetComponentsInChildren<Transform>(true)) node.gameObject.layer = Layer;
@@ -268,8 +268,8 @@ namespace RadioArchipelago.Editor
                         float next = Mathf.Min(clock + Step, sample.time);
                         if (!settled) next = Mathf.Min(next, boundary);
                         float p = settled ? 1 : Mathf.Clamp01((next - hopStart) / durations[currentHop]);
-                        float height = settled ? 0 : NativeRhythmRules.JumpY(0, NativeRhythmRules.HeightForDistance(durations[currentHop] * ForwardSpeed), p);
-                        actor.stage.transform.position = new Vector3(0, NativeRhythmRules.GroundOffset + height, next * ForwardSpeed);
+                        float height = settled ? 0 : JumpPhysics.JumpY(0, JumpPhysics.HeightForDistance(durations[currentHop] * ForwardSpeed), p);
+                        actor.stage.transform.position = new Vector3(0, JumpPhysics.GroundOffset + height, next * ForwardSpeed);
                         if (!settled) actor.motion.SetFlightProgress(p);
                         actor.motion.SimulateSprings(next - clock); clock = next;
                         if (!settled && clock >= boundary - .000001f)
@@ -296,7 +296,7 @@ namespace RadioArchipelago.Editor
                     for (int i = 0; i < cameras.Length; i++)
                     {
                         var camera = cameras[i]; var view = framing.views[i];
-                        Vector3 follow = new Vector3(0, view.followHeight ? actor.stage.transform.position.y - NativeRhythmRules.GroundOffset : 0, actor.stage.transform.position.z);
+                        Vector3 follow = new Vector3(0, view.followHeight ? actor.stage.transform.position.y - JumpPhysics.GroundOffset : 0, actor.stage.transform.position.z);
                         camera.transform.SetPositionAndRotation(view.position + follow, Quaternion.Euler(view.euler));
                         metric.views[i] = ProjectBounds(camera, bounds, view.id);
                         camera.Render(); RenderTexture.active = targets[i];
@@ -409,7 +409,7 @@ namespace RadioArchipelago.Editor
             }
         }
         private static Vector3 Divide(Vector3 value, Vector3 rest) => new Vector3(value.x / rest.x, value.y / rest.y, value.z / rest.z);
-        private static void ResetStage(Actor actor) => actor.stage.transform.position = Vector3.up * NativeRhythmRules.GroundOffset;
+        private static void ResetStage(Actor actor) => actor.stage.transform.position = Vector3.up * JumpPhysics.GroundOffset;
         private static GameObject Node(Scene scene, string name)
         {
             var node = new GameObject(name) { hideFlags = HideFlags.DontSave }; SceneManager.MoveGameObjectToScene(node, scene); return node;

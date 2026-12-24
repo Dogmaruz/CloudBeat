@@ -140,15 +140,37 @@ namespace RadioArchipelago.Editor
         {
             var catalog = AssetDatabase.LoadAssetAtPath<CourierCatalog>("Assets/RadioArchipelago/Content/CourierCatalog.asset");
             Require(catalog != null && catalog.entries.Length == 10, "The imported catalog must contain all ten heroes.");
-            Require(catalog.entries[0].id == "signal" && catalog.entries[1].id == "sail" && catalog.entries[2].id == "orbit", "The original three saved indices and gameplay IDs must remain stable.");
-            Require(catalog.equipment.Count(x => x.kind == CourierEquipmentKind.Backpack) == 20, "All twenty backpacks must be selectable.");
-            Require(catalog.equipment.Count(x => x.kind == CourierEquipmentKind.Hat) == 7, "The seven retained hats must be selectable.");
+            Require(catalog.entries.Select(x => CourierSelection.HeroToken(x.id)).Distinct().Count() == catalog.entries.Length,
+                "Each hero needs a unique save token.");
+            for (int legacy = 0; legacy < 10; legacy++)
+                Require(CourierSelection.IndexForSavedHero(catalog, legacy) >= 0, "Missing legacy hero " + legacy);
+            Require(catalog.equipment.Count(x => x.kind == CourierEquipmentKind.Backpack) == 20, "Twenty backpacks expected.");
+            Require(catalog.equipment.Count(x => x.kind == CourierEquipmentKind.Hat) == 15, "Expected fifteen headwear options.");
+            foreach (var style in new[] {"Reindeer","Santa","Frog","Kitten","Berry","Bear","Star"})
+            {
+                var hat = catalog.FindEquipment("hat_Cloud"+style,CourierEquipmentKind.Hat);
+                Require(hat!=null && catalog.entries.Select(hero=>hero.prefab.GetComponent<CourierWardrobeRig>()
+                    .profile.FindFit(hat.id)?.prefabOverride).Where(p=>p!=null).Distinct().Count()==10, "Missing fit for "+style);
+            }
+            var phones = catalog.FindEquipment("hat_Boom", CourierEquipmentKind.Hat);
+            Require(phones != null && catalog.entries.Select(hero => hero.prefab.GetComponent<CourierWardrobeRig>()
+                .profile.FindFit(phones.id)?.prefabOverride).Where(p => p != null).Distinct().Count() == 10,
+                "Each hero needs its own headphone geometry.");
             Require(catalog.equipment.All(x => x.id != "hat_SignalDiadem"), "The removed diadem must not return to the game catalog.");
             var retiredPreferences = new MemoryPreferences();
             retiredPreferences.SetInt("RadioArchipelago.v1.outfit.signal.Hat", CourierSelection.StableToken("hat_SignalDiadem"));
             Require(new CourierSelection(catalog, retiredPreferences).SelectedEquipment(CourierEquipmentKind.Hat) == null,
                 "A saved retired diadem must resolve to an empty slot, not another hat.");
-            Require(catalog.equipment.Count(x => x.kind == CourierEquipmentKind.Scarf) == 2, "Both scarves must be selectable.");
+            Require(catalog.equipment.Count(x => x.kind == CourierEquipmentKind.Scarf) == 5, "Five scarves expected.");
+            var saved = new MemoryPreferences();
+            var selection = new CourierSelection(catalog, saved);
+            selection.Equip(CourierEquipmentKind.Hat, phones.id);
+            selection.Equip(CourierEquipmentKind.Backpack, "backpack_Vela");
+            selection.Equip(CourierEquipmentKind.Scarf, "scarf_Mint");
+            selection = new CourierSelection(catalog, saved);
+            Require(selection.SelectedEquipment(CourierEquipmentKind.Hat) == phones &&
+                selection.SelectedEquipment(CourierEquipmentKind.Backpack)?.id == "backpack_Vela" &&
+                selection.SelectedEquipment(CourierEquipmentKind.Scarf)?.id == "scarf_Mint", "New equipment selection failed to persist.");
             Require(catalog.equipment.Select(x => CourierSelection.StableToken(x.id)).Distinct().Count() == catalog.equipment.Length, "Equipment save tokens must be unique.");
             var scene = EditorSceneManager.NewPreviewScene();
             int combinations = 0;
@@ -166,13 +188,29 @@ namespace RadioArchipelago.Editor
                         Require(wardrobe.bodyRig.leftArm != null && wardrobe.bodyRig.rightArm != null && wardrobe.bodyRig.leftFoot != null && wardrobe.bodyRig.rightFoot != null, hero.id + ": missing single-segment limb controls.");
                         foreach (var item in catalog.equipment)
                         {
-                            Require(item.prefab != null, item.id + ": missing prefab.");
+                            Require(item.prefab != null && item.icon != null && wardrobe.profile.FindFit(item.id) != null,
+                                hero.id + "/" + item.id + ": missing prefab, portrait or authored fit.");
                             wardrobe.Apply(item.kind == CourierEquipmentKind.Backpack ? item : null,
                                 item.kind == CourierEquipmentKind.Hat ? item : null,
                                 item.kind == CourierEquipmentKind.Scarf ? item : null);
                             var gear = wardrobe.Equipped(item.kind);
                             Require(gear != null && gear.GetComponentsInChildren<Renderer>().Length > 0, hero.id + "/" + item.id + ": invisible equipment.");
                             Require(Finite(gear.transform.position) && Finite(gear.transform.lossyScale), hero.id + "/" + item.id + ": invalid fitting pose.");
+                            if (item.kind == CourierEquipmentKind.Scarf)
+                            {
+                                var skin = gear.GetComponentInChildren<SkinnedMeshRenderer>();
+                                int fold = skin.sharedMesh.GetBlendShapeIndex("FoldAtBack");
+                                Require(fold >= 0 && skin.GetBlendShapeWeight(fold) > 0, "Missing scarf back fold.");
+                                if (item.id != "scarf_TikoCoral")
+                                {
+                                    var reference = wardrobe.profile.FindFit("scarf_NoriBlue");
+                                    var pose = wardrobe.profile.FindFit(item.id);
+                                    var blue = catalog.FindEquipment("scarf_NoriBlue", CourierEquipmentKind.Scarf);
+                                    Require(skin.sharedMesh == blue.prefab.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh &&
+                                        pose.position == reference.position && pose.euler == reference.euler && pose.scale == reference.scale,
+                                        hero.id + "/" + item.id + ": colour variant changed size, mesh or pose.");
+                                }
+                            }
                             if (item.kind == CourierEquipmentKind.Backpack)
                             {
                                 var rig = gear.GetComponent<CourierEquipmentRig>();
@@ -190,7 +228,7 @@ namespace RadioArchipelago.Editor
                 }
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
-            Debug.Log("RADIO_MODULAR_CATALOG PASS: ten heroes, 20/7/2 equipment and " + combinations + " fitting/rebinding combinations. Visual silhouette and collision checks remain a separate review.");
+            Debug.Log("RADIO_MODULAR_CATALOG PASS: ten heroes, 20/15/5 equipment and " + combinations + " fitting/rebinding combinations.");
         }
 
         private static Transform Child(Transform parent, string name, Vector3 position)

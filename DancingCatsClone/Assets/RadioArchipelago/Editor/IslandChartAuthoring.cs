@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using UnityEngine;
 
 namespace RadioArchipelago.Editor
@@ -16,19 +16,19 @@ namespace RadioArchipelago.Editor
         public const float WorldDistanceScale = 1.18f;
         private sealed class Support
         {
-            public MapSegment segment;
-            public MapElement first, last;
+            public BeatPhrase segment;
+            public PadNote first, last;
             public bool fixedLane, opening;
             public float desired, lower, upper;
             public float Exit => fixedLane ? ChartRouteComposer.LandingX(last) : desired;
         }
 
-        public static MapTimeline Create(string sourceJson) => Create(sourceJson, false);
+        public static Beatmap Create(string sourceJson) => Create(sourceJson, false);
 
         /// <summary>Opt in for three centered landings and a short stationary transition into normal phrasing.</summary>
-        public static MapTimeline Create(string sourceJson, bool approachableOpening)
+        public static Beatmap Create(string sourceJson, bool approachableOpening)
         {
-            var map = JsonUtility.FromJson<MapTimeline>(sourceJson);
+            var map = JsonUtility.FromJson<Beatmap>(sourceJson);
             ChartRouteComposer.Apply(map);
             var supports = map.segments.Where(s => s.kind != "Theme").OrderBy(s => s.audioTime).Select(s =>
             {
@@ -125,11 +125,11 @@ namespace RadioArchipelago.Editor
                 map.normalizationNotes = map.normalizationNotes.Concat(new[] {
                     "Island opening: first three scoring supports centered and stationary; next two stationary supports ease into normal reachable lateral phrasing."
                 }).ToArray();
-            Verify(JsonUtility.FromJson<MapTimeline>(sourceJson), map);
+            Verify(JsonUtility.FromJson<Beatmap>(sourceJson), map);
             return map;
         }
 
-        public static void Verify(MapTimeline original, MapTimeline pilot)
+        public static void Verify(Beatmap original, Beatmap pilot)
         {
             Require(original.elements.Length == pilot.elements.Length && original.segments.Length == pilot.segments.Length, "Chart structure changed");
             Require(original.forwardSpeed == pilot.forwardSpeed && original.delayTime == pilot.delayTime, "Musical clock changed");
@@ -155,7 +155,7 @@ namespace RadioArchipelago.Editor
             {
                 var before = nodes[i - 1]; var after = nodes[i];
                 float exit = ChartRouteComposer.LandingX(pilot.elements[before.elementIndices.Last()]);
-                // A Hold's exit is created at its first element's lane by BuildTrack.
+                // A Hold's exit is created at its first element's lane by SpawnPads.
                 if (before.kind == "Hold") exit = ChartRouteComposer.LandingX(pilot.elements[before.sourceIndex]);
                 float entry = ChartRouteComposer.LandingX(pilot.elements[after.sourceIndex]);
                 float allowed = ChartRouteComposer.MaxLateralShift(after.audioTime - before.endAudioTime);
@@ -166,7 +166,7 @@ namespace RadioArchipelago.Editor
         private static void Require(bool condition, string message)
         { if (!condition) throw new InvalidDataException(message); }
 
-        private static bool IsJump(MapElement element) => element.id == 0 || element.id == 1;
+        private static bool IsJump(PadNote element) => element.id == 0 || element.id == 1;
 
         private static bool EqualArray<T>(T[] a, T[] b)
         {

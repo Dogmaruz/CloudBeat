@@ -1,5 +1,5 @@
 using System.Collections;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -10,7 +10,7 @@ namespace RadioArchipelago.World
     public sealed class IslandPilotEnvironment : MonoBehaviour
     {
         [SerializeField] private UniversalRenderPipelineAsset renderPipeline;
-        [SerializeField] private OriginalPlayController controller;
+        [SerializeField] private IslandRun controller;
         [SerializeField] private Light sunlight;
         [SerializeField] private Volume atmosphere;
         [SerializeField] private IslandQualityMode qualityMode = IslandQualityMode.Automatic;
@@ -27,7 +27,7 @@ namespace RadioArchipelago.World
         public IslandQualityMode ActiveQuality { get; private set; }
         public int ParticleBudgetPerSystem => particleBudget;
 
-        public void Configure(UniversalRenderPipelineAsset pipeline, OriginalPlayController game)
+        public void Configure(UniversalRenderPipelineAsset pipeline, IslandRun game)
         { renderPipeline = pipeline; controller = game; }
 
         public void ConfigureAtmosphere(Light sun, Volume volume) { sunlight = sun; atmosphere = volume; }
@@ -40,7 +40,13 @@ namespace RadioArchipelago.World
             runtimePipeline.hideFlags = HideFlags.DontSave;
             QualitySettings.renderPipeline = runtimePipeline;
             applied = true;
-            if (atmosphere != null) { atmosphere.profile.TryGet(out bloom); atmosphere.enabled = false; }
+            if (atmosphere != null)
+            {
+                var profile=atmosphere.profile;
+                if (!profile.TryGet<Bloom>(out bloom)) bloom=profile.Add<Bloom>();
+                bloom.threshold.Override(1.05f);
+                bloom.scatter.Override(.46f);
+            }
             var initial = qualityMode;
             if (initial == IslandQualityMode.Automatic)
                 initial = !Application.isMobilePlatform ? IslandQualityMode.Rich :
@@ -57,7 +63,7 @@ namespace RadioArchipelago.World
             foreach (var song in controller.Songs)
                 if (song.id == songId)
                 {
-                    controller.SelectSongForPreview(song.catalogId);
+                    controller.PreviewTrack(song.catalogId);
                     break;
                 }
         }
@@ -74,8 +80,8 @@ namespace RadioArchipelago.World
             if (camera != budgetCamera) cameraData = camera != null ? camera.GetComponent<UniversalAdditionalCameraData>() : null;
             if (camera != budgetCamera || camera != null && Mathf.Abs(camera.farClipPlane - DesiredFarClip) > .01f)
             { budgetCamera = camera; ApplyViewDistance(); }
-            DisablePostProcessing();
-            if (qualityMode != IslandQualityMode.Automatic || !Application.isMobilePlatform || controller == null || controller.Phase != ClonePhase.Playing) return;
+            ApplyEffects();
+            if (qualityMode != IslandQualityMode.Automatic || !Application.isMobilePlatform || controller == null || controller.Phase != RunPhase.Playing) return;
             float dt = Time.unscaledDeltaTime; activeSeconds += dt;
             if (activeSeconds < 10 || ActiveQuality == IslandQualityMode.Economy) return;
             slowSeconds = Mathf.Clamp(slowSeconds + (dt > 1f / 30 ? dt : -dt * .5f), 0, 7);
@@ -94,7 +100,7 @@ namespace RadioArchipelago.World
             runtimePipeline.shadowCascadeCount = rich ? 4 : low ? 1 : 2;
             runtimePipeline.shadowDistance = rich ? 80 : low ? 30 : 50;
             if (sunlight != null) sunlight.shadows = low ? LightShadows.Hard : LightShadows.Soft;
-            if (bloom != null) { bloom.intensity.Override(0); bloom.active = false; }
+            if (bloom != null) { bloom.intensity.Override(low ? .05f : rich ? .15f : .10f); bloom.active = true; }
             particleBudget = rich ? 256 : low ? 48 : 128;
             ApplyViewDistance();
         }
@@ -110,11 +116,12 @@ namespace RadioArchipelago.World
 
         private float DesiredFarClip => ActiveQuality == IslandQualityMode.Rich ? 350 : ActiveQuality == IslandQualityMode.Economy ? 110 : 190;
 
-        private void LateUpdate() => DisablePostProcessing();
-        private void DisablePostProcessing()
+        private void ApplyEffects()
         {
-            if (cameraData != null && cameraData.renderPostProcessing) cameraData.renderPostProcessing = false;
-            if (atmosphere != null && atmosphere.enabled) atmosphere.enabled = false;
+            if (controller == null || controller.Progression == null) return;
+            bool show=controller.Progression.State.settings.postProcessing;
+            if (cameraData != null && cameraData.renderPostProcessing!=show) cameraData.renderPostProcessing=show;
+            if (atmosphere != null && atmosphere.enabled!=show) atmosphere.enabled=show;
         }
 
         private void OnApplicationPause(bool paused) { slowSeconds = 0; activeSeconds = 0; }

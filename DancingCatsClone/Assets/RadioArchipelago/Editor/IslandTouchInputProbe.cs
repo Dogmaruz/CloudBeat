@@ -6,13 +6,13 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
-namespace DancingCats.Clone.Editor
+namespace CloudBeat.Game.Editor
 {
-    /// <summary>Menu-only integration probe of the real touchscreen ReadPointer branch; never advances gameplay.</summary>
+    /// <summary>Menu-only integration probe of the real touchscreen ReadSteering branch; never advances gameplay.</summary>
     public static class IslandTouchInputProbe
     {
         private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
-        private static readonly string[] FieldNames = { "_dragging", "_destinationX", "_pointerOrigin", "_dragOrigin" };
+        private static readonly string[] FieldNames = { "_dragging", "_steeringX", "_gestureX", "_gestureLane" };
         private static readonly object[] DynamicUpdate = { InputUpdateType.Dynamic };
         private static readonly MethodInfo UpdateInput = typeof(InputSystem).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Static,
             null, new[] { typeof(InputUpdateType) }, null);
@@ -23,24 +23,24 @@ namespace DancingCats.Clone.Editor
             public bool touchDownAnchored, touchBranchSelected, immediateEdgeReversal, touchReleased;
             public bool controllerStateRestored, phaseRestored, actorUnchanged, clockUnchanged, inputSettingsUnchanged, devicesRestored;
             public float screenWidth, actorAnchorX, targetAfterMove, targetAtEdge, targetAfterReversal;
-            public string scope = "Synchronous virtual Touchscreen events and reflection of real ReadPointer in the prepared menu. Ready gate is temporary; no BeginRun, actor movement, audio seeking or gameplay clock advance.";
+            public string scope = "Synchronous virtual Touchscreen events and reflection of real ReadSteering in the prepared menu. Ready gate is temporary; no BeginRun, actor movement, audio seeking or gameplay clock advance.";
             public string[] errors;
         }
 
-        public static void Verify(OriginalPlayController game)
+        public static void Verify(IslandRun game)
         {
             if (game == null || game.Actor == null) throw new ArgumentException("Prepare the game menu before the touch probe.", nameof(game));
-            if (game.Phase != ClonePhase.Menu) throw new InvalidOperationException("Run the touch integration probe only in the prepared menu.");
+            if (game.Phase != RunPhase.Menu) throw new InvalidOperationException("Run the touch integration probe only in the prepared menu.");
             if (UpdateInput == null) throw new MissingMethodException("Input System dynamic update hook is unavailable.");
-            var readPointer = typeof(OriginalPlayController).GetMethod("ReadPointer", PrivateInstance);
-            var phase = typeof(OriginalPlayController).GetProperty(nameof(OriginalPlayController.Phase));
+            var readPointer = typeof(IslandRun).GetMethod("ReadSteering", PrivateInstance);
+            var phase = typeof(IslandRun).GetProperty(nameof(IslandRun.Phase));
             if (readPointer == null || phase == null || phase.GetSetMethod(true) == null)
                 throw new MissingMemberException("Controller input/phase bindings are unavailable.");
             var fields = new FieldInfo[FieldNames.Length]; var values = new object[FieldNames.Length];
             for (int i = 0; i < fields.Length; i++)
             {
-                fields[i] = typeof(OriginalPlayController).GetField(FieldNames[i], PrivateInstance);
-                if (fields[i] == null) throw new MissingFieldException(typeof(OriginalPlayController).FullName, FieldNames[i]);
+                fields[i] = typeof(IslandRun).GetField(FieldNames[i], PrivateInstance);
+                if (fields[i] == null) throw new MissingFieldException(typeof(IslandRun).FullName, FieldNames[i]);
                 values[i] = fields[i].GetValue(game);
             }
             var previousPhase = game.Phase; var position = game.Actor.position; double clock = game.GameTime;
@@ -57,7 +57,7 @@ namespace DancingCats.Clone.Editor
                 Require(!KeyboardSteeringHeld(), "Release keyboard steering before the touch-only probe.");
                 // The real presenter blocks Menu input. Ready only opens that
                 // gate synchronously; no game update, notification or run starts.
-                phase.SetValue(game, ClonePhase.Ready); report.temporaryReadyGate = true;
+                phase.SetValue(game, RunPhase.Ready); report.temporaryReadyGate = true;
                 Require(game.Presenter == null || !game.Presenter.IsBlockingInput, "A modal still blocks the touchscreen probe.");
                 fields[0].SetValue(game, false);
                 touch = InputSystem.AddDevice<Touchscreen>("Island touch input integration probe"); touch.MakeCurrent();
@@ -65,20 +65,20 @@ namespace DancingCats.Clone.Editor
                 Require(touch.primaryTouch.press.isPressed, "Virtual primary touch did not become pressed.");
                 readPointer.Invoke(game, null);
                 Close(Target(game, fields), position.x, "Touch-down jumped from the actor anchor.");
-                Require((bool)fields[0].GetValue(game), "ReadPointer did not enter the dragging state.");
+                Require((bool)fields[0].GetValue(game), "ReadSteering did not enter the dragging state.");
                 report.touchDownAnchored = report.touchBranchSelected = true;
 
-                pointer.x = Screen.width * .23f;
+                pointer.x = Screen.width * .225f;
                 Send(touch, pointer, UnityEngine.InputSystem.TouchPhase.Moved); readPointer.Invoke(game, null);
                 report.targetAfterMove = Target(game, fields);
-                Close(report.targetAfterMove, position.x + 1f, "+8% screen touch movement did not move the real destination by +1.");
+                Close(report.targetAfterMove, position.x + 1f, "+7.5% screen touch movement did not move the real destination by +1.");
 
                 pointer.x = Screen.width * .75f;
                 Send(touch, pointer, UnityEngine.InputSystem.TouchPhase.Moved); readPointer.Invoke(game, null);
                 report.targetAtEdge = Target(game, fields); Close(report.targetAtEdge, 1.5f, "Touch overscroll did not clamp the real destination.");
                 pointer.x = Screen.width * .73f;
                 Send(touch, pointer, UnityEngine.InputSystem.TouchPhase.Moved); readPointer.Invoke(game, null);
-                report.targetAfterReversal = Target(game, fields); Close(report.targetAfterReversal, 1.25f, "Reversal did not immediately discard invisible overscroll.");
+                report.targetAfterReversal = Target(game, fields); Close(report.targetAfterReversal, 1.2333333f, "Reversal did not immediately discard invisible overscroll.");
                 report.immediateEdgeReversal = true;
 
                 Send(touch, pointer, UnityEngine.InputSystem.TouchPhase.Ended); readPointer.Invoke(game, null);
@@ -111,7 +111,7 @@ namespace DancingCats.Clone.Editor
             if (!report.passed) throw new InvalidOperationException("Touch integration probe failed: " + string.Join(" | ", report.errors));
         }
 
-        private static float Target(OriginalPlayController game, FieldInfo[] fields) => (float)fields[1].GetValue(game);
+        private static float Target(IslandRun game, FieldInfo[] fields) => (float)fields[1].GetValue(game);
         private static void Close(float actual, float expected, string message) { Require(Mathf.Abs(actual - expected) < .0001f, message + " actual=" + actual + ", expected=" + expected); }
         private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
         private static void Restore(Action action, string label, List<string> errors) { try { action(); } catch (Exception error) { errors.Add(label + ": " + error); } }

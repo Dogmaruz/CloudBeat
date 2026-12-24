@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -12,7 +12,7 @@ namespace RadioArchipelago.World
     /// changed. Meshes, materials and a small fixed pool are created only at setup.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class IslandLivingNature : MonoBehaviour
+    public sealed partial class IslandLivingNature : MonoBehaviour
     {
         [SerializeField, Range(0, 24)] private int faunaCount = 16;
         [SerializeField, Range(0, 12)] private int skyCloudCount = 8;
@@ -26,7 +26,7 @@ namespace RadioArchipelago.World
             internal Transform root, leftWing, rightWing;
             internal Species species;
             internal int cell = int.MinValue;
-            internal float anchor, phase, speed, lateral, height;
+            internal float anchor, phase, speed, lateral, height, size;
             internal IslandRoute.Frame frame;
         }
         private sealed class Cloud
@@ -52,6 +52,26 @@ namespace RadioArchipelago.World
             internal float horizontalRadius;
         }
 
+        private readonly struct SkyDrift
+        {
+            public readonly Transform root;
+            public readonly Vector3 center, across, scale;
+            public readonly float station, phase, lift;
+
+            public SkyDrift(Transform root, float station, Vector3 across, float lift)
+            {
+                this.root = root;
+                center = root.position;
+                scale = root.localScale;
+                this.station = station;
+                this.across = across;
+                this.lift = lift;
+                phase = station * .71f;
+            }
+        }
+
+        private SkyDrift[] scenery = Array.Empty<SkyDrift>();
+
         private readonly struct CloudLanding
         {
             internal readonly float distance, lateral;
@@ -70,6 +90,11 @@ namespace RadioArchipelago.World
         private float elapsed;
         private float skyFloor;
         private bool configured;
+        private Material cloudMaterial;
+        private readonly Mesh[] densityShells = new Mesh[5];
+        private readonly Mesh[] volumeBounds = new Mesh[5];
+        private static readonly int CloudTime = Shader.PropertyToID("_CloudTime");
+        private static readonly int CloudProfile = Shader.PropertyToID("_CloudProfile");
 
         public int PooledFaunaCount => fauna.Length;
         public int PooledSkyCloudCount => clouds.Length;
@@ -100,41 +125,45 @@ namespace RadioArchipelago.World
             poolRoot.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 
             Material wildlife = CreateMaterial("Island wildlife shared", Color.white);
-            Material cloud = CreateMaterial("Island cloud puffs shared", new Color(.94f, .97f, 1));
-            cloud.SetFloat("_Cull", 2);
+            Material cloud = cloudMaterial = CreateCloudMaterial(stage.FinishTheme);
             var bodies = new Mesh[4];
             var wings = new Mesh[3];
             for (int i = 0; i < bodies.Length; i++) bodies[i] = CreateBody((Species)i);
             for (int i = 0; i < wings.Length; i++) wings[i] = CreateWings((Species)i);
-            var cloudShapes = new Mesh[5];
-            for (int i = 0; i < cloudShapes.Length; i++) cloudShapes[i] = CreateSparseCloudMesh(i);
+            Mesh alternateButterfly = CreateWings(Species.Butterfly, true);
+            for (int i = 0; i < densityShells.Length; i++)
+                densityShells[i] = CreateSparseCloudMesh(i);
             fauna = new Fauna[Mathf.Clamp(faunaCount, 0, 24)];
             for (int i = 0; i < fauna.Length; i++)
             {
                 Species species = SpeciesFor(i);
+                if (stage.FinishTheme == IslandFinishTheme.SnowChimes)
+                    species = i % 3 == 0 ? Species.Bird : Species.Fairy;
                 var item = new Fauna { species = species, phase = Noise(i + 41) * Mathf.PI * 2 };
-                item.speed = species == Species.Bird ? .65f : species == Species.Dragonfly ? 1.8f : 1.05f;
+                item.speed = Mathf.Lerp(.85f, 1.23f, Noise(i + 349)) *
+                    (species == Species.Bird ? .87f : species == Species.Dragonfly ? 1.48f : 1.12f);
                 item.root = NewRoot(species + " pool " + i);
                 AddMesh(item.root, "Body", bodies[(int)species], wildlife);
                 if (species != Species.Fairy)
                 {
-                    item.leftWing = AddMesh(item.root, "Left wings", wings[(int)species], wildlife);
-                    item.rightWing = AddMesh(item.root, "Right wings", wings[(int)species], wildlife);
+                    Mesh wing = species == Species.Butterfly && i % 3 != 0 ? alternateButterfly : wings[(int)species];
+                    item.leftWing = AddMesh(item.root, "Left wings", wing, wildlife);
+                    item.rightWing = AddMesh(item.root, "Right wings", wing, wildlife);
                     item.leftWing.localScale = new Vector3(-1, 1, 1);
                 }
-                float size = species == Species.Bird ? .95f : species == Species.Fairy ? .45f : .72f;
-                item.root.localScale = Vector3.one * size * Mathf.Lerp(.85f, 1.15f, Noise(i + 113));
+                float size = species == Species.Fairy ? .74f : species == Species.Dragonfly ? .84f : 1.03f;
+                item.size = size * Mathf.Lerp(.84f, 1.13f, Noise(i + 113));
                 fauna[i] = item;
             }
             clouds = new Cloud[Mathf.Clamp(skyCloudCount, 0, 12)];
             for (int i = 0; i < clouds.Length; i++)
             {
                 var item = new Cloud { root = NewRoot("Drifting sky cloud " + i), phase = Noise(i + 31) * Mathf.PI * 2,
-                    shapeIndex = i % cloudShapes.Length, sizeClass = CloudSizeClass(i) };
-                AddMesh(item.root, "Soft puffs", cloudShapes[item.shapeIndex], cloud);
+                    shapeIndex = i % volumeBounds.Length, sizeClass = CloudSizeClass(i) };
+                AddCloud(item.root, "Soft puffs", volumeBounds[item.shapeIndex], cloud, i, true);
                 item.scale = Vector3.one * (SkyCloudScale * CloudSizeClasses[item.sizeClass]);
                 item.rotationOffset = Quaternion.Euler(0, Noise(i + 193) * 360, 0);
-                Bounds bounds = cloudShapes[item.shapeIndex].bounds;
+                Bounds bounds = volumeBounds[item.shapeIndex].bounds;
                 Vector3 center = item.rotationOffset * Vector3.Scale(bounds.center, item.scale);
                 Vector3 extents = Vector3.Scale(bounds.extents, item.scale);
                 Vector3 right = item.rotationOffset * Vector3.right;
@@ -147,8 +176,14 @@ namespace RadioArchipelago.World
                 item.root.localScale = item.scale;
                 clouds[i] = item;
             }
-            if (definition.SparseCloudSteps) CreateSparseCloudSteps(cloud, cloudShapes);
-            else CreateCloudBank(cloudShapes, cloud);
+            if (stage.SongId == "VelaPela") CreateRegattaClouds();
+            else if (stage.SongId == "SoliSuni") CreateHarborClouds();
+            else if (definition.SparseCloudSteps) CreateSparseCloudSteps(cloud, volumeBounds);
+            else CreateCloudBank(volumeBounds, cloud);
+            if (stage.FinishTheme == IslandFinishTheme.MoonCrystalGarden)
+                CreateMoonCrossings(wildlife);
+            else if (stage.FinishTheme == IslandFinishTheme.DrumValley)
+                CreateValleyClouds();
             configured = true;
         }
 
@@ -161,6 +196,7 @@ namespace RadioArchipelago.World
         {
             if (!IsConfigured || !isActiveAndEnabled) return;
             elapsed += Mathf.Clamp(deltaTime, 0, .1f);
+            cloudMaterial.SetFloat(CloudTime, elapsed);
             ActiveFaunaCount = ActiveSkyCloudCount = ActiveCloudBankCount = 0;
             int firstFaunaCell = Mathf.FloorToInt(routeDistance / Mathf.Max(8, faunaSpacing)) - 2;
             for (int i = 0; i < fauna.Length; i++)
@@ -174,15 +210,18 @@ namespace RadioArchipelago.World
                     item.frame = route.Evaluate(item.anchor);
                     float side = (cell & 1) == 0 ? -1 : 1;
                     bool bird = item.species == Species.Bird;
-                    item.lateral = side * (bird ? Mathf.Lerp(8.5f, 12, Noise(cell + 7)) : Mathf.Lerp(3.7f, 5.2f, Noise(cell + 7)));
-                    item.height = definition.TileElevation + (bird ? Mathf.Lerp(5, 8, Noise(cell + 11)) :
-                        item.species == Species.Dragonfly ? 1.45f : item.species == Species.Fairy ? 2.1f : .95f);
+                    item.lateral = side * (bird ? Mathf.Lerp(5.8f, 7.2f, Noise(cell + 7)) : Mathf.Lerp(4.05f, 4.9f, Noise(cell + 7)));
+                    item.height = definition.TileElevation + (bird ? Mathf.Lerp(3.4f, 5.2f, Noise(cell + 11)) :
+                        item.species == Species.Dragonfly ? 1.6f : item.species == Species.Fairy ? 1.1f : 1.32f);
                 }
                 float ahead = item.anchor - routeDistance;
                 bool active = ahead >= -5 && ahead <= Mathf.Min(42, definition.VisibleAhead + 5);
                 SetActive(item.root, active);
                 if (!active) continue;
                 ActiveFaunaCount++;
+                float arrival = Mathf.InverseLerp(Mathf.Min(42, definition.VisibleAhead + 5), 24, ahead);
+                float departure = Mathf.InverseLerp(-5, -.8f, ahead);
+                item.root.localScale = Vector3.one * (item.size * Mathf.SmoothStep(0, 1, arrival * departure));
                 AnimateFauna(item);
             }
             float cloudSpacing = Mathf.Max(SkyCloudSpacing, skyCloudSpacing);
@@ -224,25 +263,52 @@ namespace RadioArchipelago.World
                 item.root.position = item.center + item.right * (Mathf.Sin(drift) * .12f)
                     + Vector3.up * (Mathf.Cos(drift * .7f) * .035f);
             }
+            if (scenery.Length != 0) UpdateScenery(routeDistance);
+        }
+
+        private void UpdateScenery(float distance)
+        {
+            bool ocean = definition.SongId == "VelaPela" || definition.SongId == "SoliSuni";
+            float horizon = definition.VisibleAhead + (ocean || definition.FinishTheme == IslandFinishTheme.DrumValley ? 105 : 54);
+            foreach (var group in scenery)
+            {
+                float delta = LoopDelta(group.station, distance, route.Length);
+                bool visible = delta > -22 && delta < horizon;
+                SetActive(group.root, visible);
+                if (!visible) continue;
+                // Bring distant silhouettes out of the haze before their tiles appear.
+                float fade = Mathf.InverseLerp(horizon, horizon - 32, delta);
+                var scale = group.scale * Mathf.Max(.001f, Mathf.SmoothStep(0, 1, fade));
+                if (group.root.localScale != scale) group.root.localScale = scale;
+                float t = elapsed * .81f + group.phase;
+                group.root.position = group.center + group.across * Mathf.Sin(.62f * t) + Vector3.up * (group.lift * Mathf.Cos(t));
+            }
         }
 
         private void AnimateFauna(Fauna item)
         {
             bool bird = item.species == Species.Bird;
+            bool dragonfly = item.species == Species.Dragonfly;
             float phase = elapsed * item.speed + item.phase;
-            float orbit = bird ? 2.7f : item.species == Species.Fairy ? .35f : .7f;
-            Vector3 center = item.frame.Position + item.frame.Right * (item.lateral + Mathf.Sin(phase) * orbit)
-                + item.frame.Tangent * (Mathf.Cos(phase * .8f) * (bird ? 3.4f : .9f))
-                + Vector3.up * (item.height + Mathf.Sin(phase * 1.4f) * (bird ? .6f : .22f));
-            if (item.species == Species.Dragonfly) center.y += Mathf.Sin(phase * 17) * .025f;
-            Vector3 heading = bird ? item.frame.Right * Mathf.Cos(phase) - item.frame.Tangent * Mathf.Sin(phase * .8f) :
-                item.frame.Tangent + item.frame.Right * (Mathf.Cos(phase) * .45f);
-            if (heading.sqrMagnitude < .01f) heading = item.frame.Tangent;
-            item.root.SetPositionAndRotation(center, Quaternion.LookRotation(heading, Vector3.up));
+            // A dragonfly darts and hovers, a butterfly dances on a softer arc.
+            if (dragonfly) phase += .44f * Mathf.Sin(2 * phase);
+            float radius = bird ? 1.46f : item.species == Species.Fairy ? .42f : .645f;
+            float depth = bird ? 2.2f : dragonfly ? 1.28f : .78f;
+            float wave = Mathf.Sin(phase);
+            float glide = Mathf.Cos(phase);
+            float lifted = Mathf.Sin(phase * 1.6f) * (bird ? .62f : dragonfly ? .14f : .32f);
+            Vector3 center = item.frame.Position + item.frame.Right * (item.lateral + wave * radius)
+                + item.frame.Tangent * (glide * depth) + Vector3.up * (item.height + lifted);
+            Vector3 heading = item.frame.Right * (glide * radius) - item.frame.Tangent * (wave * depth);
+            float roll = (bird ? 24 : 14) * Mathf.Sin(phase + .58f);
+            float pitch = (bird ? 12 : dragonfly ? 5 : 17) * Mathf.Cos(phase * 1.6f);
+            item.root.SetPositionAndRotation(center, Quaternion.LookRotation(heading) * Quaternion.Euler(-pitch, 0, roll));
             if (item.leftWing == null) return;
-            float frequency = item.species == Species.Dragonfly ? 51 : bird ? 9 : 22;
-            float amplitude = item.species == Species.Dragonfly ? 13 : bird ? 24 : 55;
-            float wing = Mathf.Sin(elapsed * frequency + item.phase) * amplitude;
+            float frequency = dragonfly ? 35 : bird ? 18 : 14;
+            float amplitude = dragonfly ? 16 : bird ? 38 : 43;
+            float flutter = elapsed * frequency * (.8f + .2f * item.speed) + item.phase;
+            float wing = (dragonfly ? 5 : bird ? 13 : 25) +
+                Mathf.Sin(flutter + .35f * wave) * amplitude * (.77f + .23f * Mathf.Cos(phase * 2.4f));
             item.leftWing.localRotation = Quaternion.AngleAxis(-wing, Vector3.forward);
             item.rightWing.localRotation = Quaternion.AngleAxis(wing, Vector3.forward);
         }
@@ -343,7 +409,7 @@ namespace RadioArchipelago.World
                 Bank item = bank[i];
                 item.root = NewRoot("High sky cloud bank " + i);
                 item.root.localScale = item.scale;
-                AddMesh(item.root, "Detached cloud stepping scenery", shapes[item.shapeIndex], material);
+                AddCloud(item.root, "Detached cloud stepping scenery", shapes[item.shapeIndex], material, i, false);
                 item.root.SetPositionAndRotation(item.center, item.rotation);
             }
         }
@@ -441,13 +507,13 @@ namespace RadioArchipelago.World
             var result = new List<CloudLanding>();
             if (definition.Chart == null || !Finite(definition.StartDistance) || !Finite(definition.DistanceScale) ||
                 definition.DistanceScale <= 0 || !Finite(definition.LateralScale)) return result;
-            MapTimeline map;
-            try { map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text); }
+            Beatmap map;
+            try { map = JsonUtility.FromJson<Beatmap>(definition.Chart.text); }
             catch (ArgumentException) { return result; }
             if (map?.elements == null) return result;
             for (int i = 0; i < map.elements.Length; i++)
             {
-                MapElement element = map.elements[i];
+                PadNote element = map.elements[i];
                 if (element == null || element.updateType != 0 || (element.id != 0 && element.id != 1 && element.id != 4) ||
                     !Finite(element.pos.x) || !Finite(element.pos.z)) continue;
                 float distance = definition.StartDistance + element.pos.z * definition.DistanceScale;
@@ -516,6 +582,10 @@ namespace RadioArchipelago.World
             for (int i = 0; i < meshes.Count; i++) Release(meshes[i]);
             for (int i = 0; i < materials.Count; i++) Release(materials[i]);
             meshes.Clear(); materials.Clear();
+            Array.Clear(densityShells, 0, densityShells.Length);
+            Array.Clear(volumeBounds, 0, volumeBounds.Length);
+            cloudMaterial = null;
+            scenery = Array.Empty<SkyDrift>();
             fauna = Array.Empty<Fauna>(); clouds = Array.Empty<Cloud>(); bank = Array.Empty<Bank>();
             cloudGroundSamples = Array.Empty<Vector3>();
             definition = null; route = null; elapsed = 0;
@@ -546,6 +616,34 @@ namespace RadioArchipelago.World
             return node.transform;
         }
 
+        private Material CreateCloudMaterial(IslandFinishTheme theme)
+        {
+            var shader = Resources.Load<Shader>("RadioArchipelago/SunlitVapour");
+            var optics = Resources.Load<Texture3D>("RadioArchipelago/CloudOptics");
+            var weather = Resources.Load<Texture2D>("RadioArchipelago/WeatherField");
+            if (shader == null || optics == null || weather == null)
+                throw new InvalidOperationException("The island cloud shader and density fields must be included.");
+            var result = new Material(shader)
+            {
+                name = "Sunlit water vapour", hideFlags = HideFlags.DontSave, enableInstancing = true
+            };
+            result.SetTexture("_CloudVolume", optics);
+            result.SetTexture("_Turbulence", weather);
+            result.SetFloat("_Island", (float)theme);
+            materials.Add(result);
+            return result;
+        }
+
+        private void AddCloud(Transform parent, string label, Mesh mesh, Material material, int ordinal, bool sky)
+        {
+            int seed = ordinal * 29 + 1031 + (int)definition.FinishTheme * 137 + (sky ? 313 : 0);
+            var node = AddMesh(parent, label, mesh, material);
+            var properties = new MaterialPropertyBlock();
+            // Different aspect, crown height, erosion and phase inside each tested placement envelope.
+            properties.SetVector(CloudProfile, new Vector4(Noise(seed), Noise(seed + 1), Noise(seed + 2), sky ? 1 : 0));
+            node.GetComponent<MeshRenderer>().SetPropertyBlock(properties);
+        }
+
         private Material CreateMaterial(string label, Color tint)
         {
             Shader shader = Shader.Find("RadioArchipelago/Island Surface");
@@ -559,67 +657,165 @@ namespace RadioArchipelago.World
             return material;
         }
 
+        private static Color WildlifeColor(int rgb) => new Color(((rgb >> 16) & 255) / 255f,
+            ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f).linear;
+
         private Mesh CreateBody(Species species)
         {
-            var builder = new MeshBuilder();
+            var body = new MeshBuilder();
+            Color ink = WildlifeColor(0x1B2342);
+            Color turquoise = WildlifeColor(0x13B5B8);
+            Color brass = WildlifeColor(0xFFA534);
             if (species == Species.Fairy)
             {
-                Color warm = new Color(1, .83f, .4f);
-                builder.Ellipsoid(Vector3.zero, new Vector3(.10f, .18f, .10f), warm, 6, 3);
-                builder.Triangle(new Vector3(-.22f, 0, 0), new Vector3(0, .045f, 0), new Vector3(0, -.045f, 0), warm);
-                builder.Triangle(new Vector3(.22f, 0, 0), new Vector3(0, -.045f, 0), new Vector3(0, .045f, 0), warm);
+                // A firefly with an amber lantern and two folded, pale wing cases.
+                body.Ellipsoid(Vector3.zero, new Vector3(.075f, .074f, .158f), ink);
+                body.Ellipsoid(new Vector3(0, -.006f, -.142f), new Vector3(.093f, .083f, .111f),
+                    new Color(1.7f, 1.17f, .14f));
+                for (int side = -1; side <= 1; side += 2)
+                    body.Ellipsoid(new Vector3(side * .066f, .036f, .01f),
+                        new Vector3(.053f, .038f, .132f), WildlifeColor(0x79CFBD));
             }
             else if (species == Species.Bird)
             {
-                Color blue = new Color(.28f, .44f, .56f);
-                builder.Ellipsoid(Vector3.zero, new Vector3(.12f, .10f, .32f), blue);
-                builder.Ellipsoid(new Vector3(0, .05f, .29f), new Vector3(.10f, .095f, .12f), new Color(.87f, .92f, .88f));
-                builder.Triangle(new Vector3(-.065f, .045f, .35f), new Vector3(.065f, .045f, .35f), new Vector3(0, .015f, .49f), new Color(1, .68f, .22f));
-                builder.Triangle(new Vector3(-.18f, 0, -.47f), new Vector3(.18f, 0, -.47f), new Vector3(0, 0, -.18f), blue);
-            }
-            else
-            {
-                Color body = species == Species.Dragonfly ? new Color(.08f, .46f, .47f) : new Color(.18f, .21f, .29f);
-                builder.Ellipsoid(Vector3.zero, new Vector3(.045f, .055f, species == Species.Dragonfly ? .52f : .25f), body);
-                builder.Ellipsoid(new Vector3(0, .015f, .24f), new Vector3(.075f, .07f, .08f), body);
-                if (species == Species.Butterfly)
+                // Smaller hummingbirds hover among the flowers, below the passing high flocks.
+                body.Ellipsoid(Vector3.zero, new Vector3(.139f, .133f, .336f), WildlifeColor(0x176E73));
+                body.Ellipsoid(new Vector3(0, .068f, .25f), new Vector3(.137f, .127f, .157f), turquoise);
+                body.Ellipsoid(new Vector3(0, -.029f, .253f), new Vector3(.112f, .099f, .124f), WildlifeColor(0xF74270));
+                body.Triangle(new Vector3(-.052f, .063f, .34f), new Vector3(.052f, .063f, .34f),
+                    new Vector3(0, .043f, .71f), ink);
+                for (int side = -1; side <= 1; side += 2)
                 {
-                    builder.Triangle(new Vector3(-.025f, .025f, .26f), new Vector3(-.12f, .07f, .42f), new Vector3(-.09f, .07f, .41f), body);
-                    builder.Triangle(new Vector3(.025f, .025f, .26f), new Vector3(.09f, .07f, .41f), new Vector3(.12f, .07f, .42f), body);
+                    body.Ellipsoid(new Vector3(side * .125f, .097f, .293f), new Vector3(.024f, .037f, .038f), ink);
+                    body.Triangle(new Vector3(0, .018f, -.16f), new Vector3(side * .13f, .02f, -.28f),
+                        new Vector3(side * .177f, -.085f, -.65f), turquoise, ink, ink);
                 }
-            }
-            return Own(builder.Finish("Island " + species + " shared body"));
-        }
-
-        private Mesh CreateWings(Species species)
-        {
-            var builder = new MeshBuilder();
-            Color edge = species == Species.Bird ? new Color(.32f, .49f, .59f) : new Color(.11f, .37f, .42f);
-            Color face = species == Species.Butterfly ? new Color(1, .59f, .35f) :
-                species == Species.Dragonfly ? new Color(.63f, .91f, .89f) : new Color(.89f, .93f, .88f);
-            if (species == Species.Butterfly)
-            {
-                builder.Triangle(new Vector3(.02f, 0, .10f), new Vector3(.49f, 0, .40f), new Vector3(.60f, 0, .12f), face, face, edge);
-                builder.Triangle(new Vector3(.02f, 0, .10f), new Vector3(.60f, 0, .12f), new Vector3(.29f, 0, -.10f), face, edge, face);
-                builder.Triangle(new Vector3(.02f, 0, -.10f), new Vector3(.29f, 0, -.10f), new Vector3(.44f, 0, -.36f), face, face, edge);
-                builder.Triangle(new Vector3(.02f, 0, -.10f), new Vector3(.44f, 0, -.36f), new Vector3(.08f, 0, -.28f), face, edge, face);
-                builder.Triangle(new Vector3(.19f, .003f, .17f), new Vector3(.38f, .003f, .27f), new Vector3(.38f, .003f, .10f), new Color(1, .88f, .43f));
             }
             else if (species == Species.Dragonfly)
             {
-                builder.Triangle(new Vector3(.02f, 0, .20f), new Vector3(.82f, 0, .39f), new Vector3(.72f, 0, .13f), face, face, edge);
-                builder.Triangle(new Vector3(.02f, 0, .20f), new Vector3(.72f, 0, .13f), new Vector3(.10f, 0, .10f), face, edge, face);
-                builder.Triangle(new Vector3(.02f, 0, -.02f), new Vector3(.72f, 0, -.04f), new Vector3(.69f, 0, -.28f), face, face, edge);
-                builder.Triangle(new Vector3(.02f, 0, -.02f), new Vector3(.69f, 0, -.28f), new Vector3(.08f, 0, -.12f), face, edge, face);
+                body.Ellipsoid(new Vector3(0, .01f, .11f), new Vector3(.076f, .078f, .181f), turquoise);
+                for (int segment = 0; segment < 8; segment++)
+                {
+                    float radius = .042f - segment * .002f;
+                    Color band = segment == 6 ? brass : segment % 2 == 0 ? WildlifeColor(0x11819B) : WildlifeColor(0x55E1FF);
+                    body.Ellipsoid(new Vector3(0, .012f, -.057f - segment * .084f),
+                        new Vector3(radius, radius, .061f), band, 6, 3);
+                }
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    body.Ellipsoid(new Vector3(.057f * side, .013f, .268f), new Vector3(.073f, .076f, .072f), WildlifeColor(0x164477));
+                    body.Ellipsoid(new Vector3(.068f * side, .077f, .288f), new Vector3(.031f, .021f, .026f), Color.white, 6, 3);
+                }
             }
             else
             {
-                builder.Triangle(new Vector3(.03f, 0, .12f), new Vector3(.46f, 0, .18f), new Vector3(.87f, 0, -.20f), face, face, edge);
-                builder.Triangle(new Vector3(.03f, 0, .12f), new Vector3(.87f, 0, -.20f), new Vector3(.39f, 0, -.32f), face, edge, edge);
-                builder.Triangle(new Vector3(.03f, 0, .12f), new Vector3(.39f, 0, -.32f), new Vector3(.10f, 0, -.18f), face, edge, face);
+                body.Ellipsoid(new Vector3(0, -.01f, -.054f), new Vector3(.044f, .047f, .23f), ink);
+                body.Ellipsoid(new Vector3(0, .01f, .069f), new Vector3(.061f, .06f, .107f), WildlifeColor(0x432637));
+                body.Ellipsoid(new Vector3(0, .035f, .188f), new Vector3(.067f, .061f, .057f), ink);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 antenna = new Vector3(side * .131f, .102f, .388f);
+                    body.Triangle(new Vector3(.014f * side, .047f, .205f),
+                        new Vector3(.047f * side, .043f, .206f), antenna, ink);
+                    body.Ellipsoid(antenna, new Vector3(.021f, .021f, .024f), brass, 6, 3);
+                }
             }
-            return Own(builder.Finish("Island " + species + " shared wings"));
+            return Own(body.Finish("Island " + species + " shared body"));
         }
+
+        private Mesh CreateWings(Species species, bool alternate = false)
+        {
+            var wing = new MeshBuilder();
+            if (species == Species.Butterfly)
+            {
+                int hue = ((int)definition.FinishTheme + (alternate ? 1 : 0)) % 4;
+                Color baseColor = WildlifeColor(new[] { 0xFB5511, 0x0B69C7, 0xE02087, 0x6E34BB }[hue]);
+                Color flash = WildlifeColor(new[] { 0xFFD043, 0x38F2FA, 0xFFAB98, 0xCBEEFF }[hue]);
+                Color edge = WildlifeColor(hue == 0 ? 0x341932 : 0x162452);
+                // Fore and hind lobes each have their own vein origin and scalloped outline.
+                WingFan(wing, new Vector3(.013f, .012f, .068f), new[]
+                {
+                    new Vector2(.175f,.283f), new Vector2(.35f,.435f), new Vector2(.553f,.514f),
+                    new Vector2(.694f,.511f), new Vector2(.754f,.432f), new Vector2(.75f,.324f),
+                    new Vector2(.686f,.212f), new Vector2(.679f,.132f), new Vector2(.575f,.033f),
+                    new Vector2(.547f,-.041f), new Vector2(.377f,-.104f), new Vector2(.203f,-.109f),
+                    new Vector2(.048f,-.087f)
+                }, baseColor, flash, edge, true);
+                WingFan(wing, new Vector3(.022f, -.004f, -.076f), new[]
+                {
+                    new Vector2(.223f,.011f), new Vector2(.412f,-.008f), new Vector2(.541f,-.145f),
+                    new Vector2(.548f,-.26f), new Vector2(.478f,-.302f), new Vector2(.453f,-.39f),
+                    new Vector2(.34f,-.414f), new Vector2(.285f,alternate ? -.596f : -.452f),
+                    new Vector2(.167f,-.427f), new Vector2(.122f,-.42f), new Vector2(.047f,-.321f)
+                }, Color.Lerp(baseColor, edge, .23f), flash, edge, true);
+            }
+            else if (species == Species.Dragonfly)
+            {
+                Color cobalt = WildlifeColor(0x136F9B);
+                Color opal = WildlifeColor(0xC6FFF5);
+                Color edge = WildlifeColor(0x348BA5);
+                WingFan(wing, new Vector3(.021f, .015f, .127f), new[]
+                {
+                    new Vector2(.199f,.223f), new Vector2(.632f,.362f), new Vector2(.834f,.371f),
+                    new Vector2(.928f,.308f), new Vector2(.891f,.251f), new Vector2(.732f,.175f),
+                    new Vector2(.461f,.13f), new Vector2(.139f,.086f)
+                }, cobalt, opal, edge, false);
+                WingFan(wing, new Vector3(.02f, 0, -.012f), new[]
+                {
+                    new Vector2(.194f,.04f), new Vector2(.562f,-.02f), new Vector2(.774f,-.13f),
+                    new Vector2(.848f,-.226f), new Vector2(.778f,-.292f), new Vector2(.57f,-.326f),
+                    new Vector2(.274f,-.243f), new Vector2(.081f,-.133f)
+                }, WildlifeColor(0x22C5C7), opal, edge, false);
+            }
+            else
+            {
+                WingFan(wing, new Vector3(.035f, .047f, .074f), new[]
+                {
+                    new Vector2(.304f,.186f), new Vector2(.571f,.119f), new Vector2(.881f,-.204f),
+                    new Vector2(.638f,-.215f), new Vector2(.457f,-.272f), new Vector2(.34f,-.241f),
+                    new Vector2(.173f,-.231f), new Vector2(.091f,-.107f)
+                }, WildlifeColor(0x19B8A0), WildlifeColor(0xA8EFCE), WildlifeColor(0x26406B), false);
+            }
+            return Own(wing.Finish("Island " + species + " shared wings"));
+        }
+
+        // Continuous, two-sided membrane. Every vein and border spot is part of the fan itself,
+        // so the pattern survives distant views without stacked translucent cards or depth flicker.
+        private static void WingFan(MeshBuilder wing, Vector3 root, Vector2[] outline,
+            Color baseColor, Color flash, Color edge, bool spotted)
+        {
+            for (int i = 0; i + 1 < outline.Length; i++)
+            {
+                Vector3 a = WingTip(outline[i]);
+                Vector3 b = WingTip(outline[i + 1]);
+                Vector3 left = Vector3.Lerp(a, b, .067f);
+                Vector3 right = Vector3.Lerp(a, b, .933f);
+                wing.Triangle(root, a, left, edge);
+                wing.Triangle(root, right, b, edge);
+                float border = spotted ? .755f + .045f * Mathf.Cos(i * 2.2f) : .90f;
+                Vector3 rimA = Vector3.Lerp(root, left, border);
+                Vector3 rimB = Vector3.Lerp(root, right, border);
+                var light = Color.Lerp(baseColor, flash, .68f + .28f * Mathf.Sin(i * 1.5f));
+                wing.Triangle(root, rimA, rimB, baseColor, light, light);
+                if (spotted && i > 0 && i < outline.Length - 2)
+                {
+                    Vector3 dot = (rimA + rimB + left + right) * .25f;
+                    Color spot = WildlifeColor(0xFFF9D1);
+                    wing.Triangle(rimA, left, dot, edge, edge, spot);
+                    wing.Triangle(left, right, dot, edge, edge, spot);
+                    wing.Triangle(right, rimB, dot, edge, edge, spot);
+                    wing.Triangle(rimB, rimA, dot, edge, edge, spot);
+                }
+                else
+                {
+                    wing.Triangle(rimA, left, right, edge);
+                    wing.Triangle(rimA, right, rimB, edge);
+                }
+            }
+        }
+
+        private static Vector3 WingTip(Vector2 point) =>
+            new Vector3(point.x, .093f * point.x * point.x + point.y * .065f, point.y);
 
         private readonly struct DensityLobe
         {
@@ -678,7 +874,66 @@ namespace RadioArchipelago.World
             mesh.SetVertices(positions); mesh.colors = colors;
             mesh.SetTriangles(triangles, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
             ApplyCloudNormals(mesh, smoothNormals, triangles);
+            volumeBounds[shape] = CreateVolumeBounds(mesh, shape, domain, raw, fit);
             return Own(mesh);
+        }
+
+        // A ray must enter the density just once. The silhouette of a concave
+        // shell would shade the same vapour twice at every overlapping lobe.
+        // Extruding its convex footprint keeps precisely the same separation
+        // along any horizontal axis used by the route's placement solver.
+        private Mesh CreateVolumeBounds(Mesh shell, int shape, Bounds domain, Bounds raw, float fit)
+        {
+            var vertices = shell.vertices;
+            Array.Sort(vertices, (a, b) => a.x == b.x ? a.z.CompareTo(b.z) : a.x.CompareTo(b.x));
+            var outline = new List<Vector3>(96);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int start = outline.Count;
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Vector3 p = vertices[pass == 0 ? i : vertices.Length - 1 - i];
+                    while (outline.Count >= start + 2)
+                    {
+                        Vector3 a = outline[outline.Count - 2], b = outline[outline.Count - 1];
+                        if ((b.x-a.x)*(p.z-a.z) > (b.z-a.z)*(p.x-a.x)) break;
+                        outline.RemoveAt(outline.Count - 1);
+                    }
+                    outline.Add(p);
+                }
+                outline.RemoveAt(outline.Count - 1);
+            }
+            int count = outline.Count;
+            var points = new Vector3[count * 2];
+            var uv = new List<Vector4>(points.Length);
+            var metric = new List<Vector4>(points.Length);
+            var triangles = new List<int>(count * 12);
+            Vector3 size = domain.size;
+            var inverse = new Vector3(1 / size.x, 1 / size.y, 1 / size.z);
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 p = outline[i % count];
+                p.y = i < count ? shell.bounds.min.y : shell.bounds.max.y;
+                points[i] = p;
+                Vector3 coord = Vector3.Scale((p-shell.bounds.center)/fit + raw.center-domain.min, inverse);
+                uv.Add(new Vector4(coord.x,coord.y,coord.z,shape));
+                metric.Add(new Vector4(inverse.x,inverse.y,inverse.z,shell.bounds.min.y));
+            }
+            for (int i = 0; i < count; i++)
+            {
+                int j = (i+1) % count;
+                triangles.Add(i); triangles.Add(i+count); triangles.Add(j);
+                triangles.Add(j); triangles.Add(i+count); triangles.Add(j+count);
+                if (i == 0 || j == 0) continue;
+                triangles.Add(0); triangles.Add(i); triangles.Add(j);
+                triangles.Add(count); triangles.Add(j+count); triangles.Add(i+count);
+            }
+            var proxy = new Mesh { name = shell.name + " optical bounds", hideFlags = HideFlags.DontSave };
+            proxy.vertices = points;
+            proxy.SetUVs(0, uv);
+            proxy.SetUVs(1, metric);
+            proxy.SetTriangles(triangles, 0);
+            return Own(proxy);
         }
 
         private static DensityLobe[] CloudDensityLobes(int shape)

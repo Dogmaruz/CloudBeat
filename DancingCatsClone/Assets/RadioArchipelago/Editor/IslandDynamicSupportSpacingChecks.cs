@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -117,22 +117,22 @@ namespace RadioArchipelago.Editor
             P(0, 0), P(0, 4), P(0, 8), P(0, 20), P(0, 24), P(0, 50), P(20, 50), P(20, 0)
         });
         private static Vector3 P(float x, float z) => new Vector3(x, 0, z);
-        private static MapElement E(float z, float x, int type) => new MapElement { id = 0, pos = new Vector3(x, 0, z), updateType = type };
+        private static PadNote E(float z, float x, int type) => new PadNote { id = 0, pos = new Vector3(x, 0, z), updateType = type };
         private static IslandDynamicSupportSpacing.Settings Settings() => new IslandDynamicSupportSpacing.Settings(0, 1, 35, 4, 6.5f);
-        private static float[] Fit(IslandRoute route, IslandDynamicSupportSpacing.Settings settings, MapElement[] elements)
+        private static float[] Fit(IslandRoute route, IslandDynamicSupportSpacing.Settings settings, PadNote[] elements)
         {
             var radii = new float[elements.Length]; var preferred = new float[elements.Length];
             for (int i = 0; i < preferred.Length; i++) preferred[i] = .65f;
             IslandDynamicSupportSpacing.Resolve(route, settings, elements, preferred, radii);
             return radii;
         }
-        private static Vector3 Center(IslandRoute route, MapElement e, float playerZ, float lateralScale = 1)
+        private static Vector3 Center(IslandRoute route, PadNote e, float playerZ, float lateralScale = 1)
         {
             float x = e.pos.x, y = e.pos.y;
-            if (e.updateType == 3) x = NativeRhythmRules.MoveCycleX(e.pos.x, e.pos.z - playerZ, e.msLeft != 0);
+            if (e.updateType == 3) x = JumpPhysics.MoveCycleX(e.pos.x, e.pos.z - playerZ, e.msLeft != 0);
             else if (e.updateType == 1)
             {
-                float t = NativeRhythmRules.MovePercent(e.pos.z - playerZ, e.begin, e.end);
+                float t = JumpPhysics.MovePercent(e.pos.z - playerZ, e.begin, e.end);
                 x = Mathf.Lerp(e.mstartPos.x, e.pos.x, t); y = Mathf.Lerp(e.mstartPos.y, e.pos.y, t);
             }
             var frame = route.Evaluate(e.pos.z);

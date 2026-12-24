@@ -947,8 +947,8 @@ MonoBehaviour:
     equipmentFits:
     - equipmentId: backpack_Boro
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.60912895, z: -0.42664543}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.50870824, z: -0.43203154}
+      euler: {x: 1, y: 0, z: 0}
       scale: 1.22
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -962,8 +962,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Boro_Pulse
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.4882562, z: -0.6098097}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.38020796, z: -0.62509894}
+      euler: {x: 1.7, y: 0, z: 0}
       scale: 1.1535008
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -977,8 +977,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Fira
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.4882562, z: -0.6736854}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.38495815, z: -0.69246656}
+      euler: {x: 1.9, y: 0, z: 0}
       scale: 1.2167224
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -992,8 +992,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Fira_Beacon
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48825625, z: -0.74297917}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.3904469, z: -0.75305736}
+      euler: {x: 1.2, y: 0, z: 0}
       scale: 1.1302185
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1007,8 +1007,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Lumen
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48825622, z: -0.67134047}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.3715346, z: -0.6809783}
+      euler: {x: 1.1, y: 0, z: 0}
       scale: 1.5012084
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1022,8 +1022,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Lumen_Glider
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48825625, z: -0.6507871}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.38658935, z: -0.6643009}
+      euler: {x: 2, y: 0, z: 0}
       scale: 1.0681341
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1037,8 +1037,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Miro
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.57195616, z: -0.41657692}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.4732929, z: -0.4248481}
+      euler: {x: 1.2, y: 0, z: 0}
       scale: 1.22
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1052,8 +1052,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Miro_Garden
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.5719561, z: -0.75573695}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.48128444, z: -0.7656519}
+      euler: {x: 1, y: 0, z: 0}
       scale: 1.2200001
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1067,8 +1067,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Nori
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48840842, z: -0.7721487}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0.00023214635, y: 0.37445152, z: -0.7831138}
+      euler: {x: 0.9, y: 0, z: 0}
       scale: 1.4754312
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1082,8 +1082,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Nori_Nocturne
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48808348, z: -0.70729613}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: -0.00025435232, y: 0.3790521, z: -0.71879625}
+      euler: {x: 1.1, y: 0, z: 0}
       scale: 1.4148952
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1097,8 +1097,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Piko
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48822287, z: -0.7086305}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0.000017953835, y: 0.3881063, z: -0.7217288}
+      euler: {x: 1.7, y: 0, z: 0}
       scale: 1.2736379
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1112,8 +1112,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Piko_Voyager
       prefabOverride: {fileID: 0}
-      position: {x: 0.000085085456, y: 0.5942391, z: -0.7058459}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: -0.00038929848, y: 0.50462884, z: -0.7115241}
+      euler: {x: 1.2, y: 0, z: 0}
       scale: 1.220641
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1127,8 +1127,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Rumi
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48825052, z: -0.6799646}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: -0.000032264164, y: 0.38284755, z: -0.6964012}
+      euler: {x: 1.6, y: 0, z: 0}
       scale: 1.2691743
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1142,8 +1142,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Rumi_Orbit
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48825195, z: -0.6659407}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: -0.00009163758, y: 0.39269716, z: -0.6784609}
+      euler: {x: 1.9, y: 0, z: 0}
       scale: 1.1849121
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1157,8 +1157,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Soli
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48804855, z: -0.7045109}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: -0.000044142842, y: 0.3843788, z: -0.71830934}
+      euler: {x: 1.4, y: 0, z: 0}
       scale: 1.2353528
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1172,8 +1172,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Soli_Helio
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48815972, z: -0.58795244}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: -0.00016300456, y: 0.37430966, z: -0.593897}
+      euler: {x: 0.9, y: 0, z: 0}
       scale: 1.4921635
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1187,8 +1187,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Tiko
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48822606, z: -0.6136544}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0.00004484568, y: 0.37047368, z: -0.62384343}
+      euler: {x: 0.8, y: 0, z: 0}
       scale: 1.4609431
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1202,8 +1202,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Tiko_Resonator
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.48810434, z: -0.46388996}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: 0, y: 0.37040025, z: -0.47151133}
+      euler: {x: 1.1, y: 0, z: 0}
       scale: 1.5525943
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1217,8 +1217,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Vela
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 0.4884352, z: -0.6359968}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: -0.0000953598, y: 0.3795247, z: -0.65512735}
+      euler: {x: 1.8, y: 0, z: 0}
       scale: 1.1939343
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1232,8 +1232,8 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: backpack_Vela_Cloud
       prefabOverride: {fileID: 0}
-      position: {x: 0.000003894167, y: 0.5656185, z: -0.57817525}
-      euler: {x: 0, y: 0, z: 0}
+      position: {x: -0.000025797684, y: 0.47183895, z: -0.58879846}
+      euler: {x: 1.4, y: 0, z: 0}
       scale: 1.2200516
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
@@ -1247,10 +1247,10 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: hat_AmberBeret
       prefabOverride: {fileID: 2498953644695819855, guid: 1a0766337638dd54aacd2595be80f1cb, type: 3}
-      position: {x: -0.01, y: 1.36, z: -0.03}
-      euler: {x: -10, y: 0.000000030478514, z: -0.5189209}
+      position: {x: -0.01, y: 1.3361284, z: 0.010000001}
+      euler: {x: -8.5, y: 0.000000030478514, z: -0.5189209}
       scale: 1
-      axisScale: {x: 1.57641, y: 1.57641, z: 1.57641}
+      axisScale: {x: 1.53, y: 1.57641, z: 1.493}
       harnessWidthScale: 1
       harnessDepthScale: 1
       harnessAnchorZ: 0
@@ -1262,10 +1262,10 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: hat_AviatorCap
       prefabOverride: {fileID: 0}
-      position: {x: 0.0069546, y: 0.72084, z: -0.014389}
-      euler: {x: -8, y: 0, z: 0.9999999}
+      position: {x: 0.0069546, y: 0.71970683, z: 0.008}
+      euler: {x: -7, y: 0, z: 0.9999999}
       scale: 1
-      axisScale: {x: 1.6290702, y: 1.6290702, z: 1.6290702}
+      axisScale: {x: 1.598, y: 1.6290702, z: 1.586}
       harnessWidthScale: 1
       harnessDepthScale: 1
       harnessAnchorZ: 0
@@ -1277,10 +1277,10 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: hat_ExplorerHat
       prefabOverride: {fileID: 0}
-      position: {x: -0.036, y: 1.301, z: -0.016}
-      euler: {x: -10, y: 0.000000050797524, z: 0.20080604}
+      position: {x: -0.036, y: 1.4736955, z: 0.074}
+      euler: {x: -7.5, y: 0.000000050797524, z: 0.20080604}
       scale: 1
-      axisScale: {x: 1.98524, y: 1.98524, z: 1.98524}
+      axisScale: {x: 1.848, y: 1.98524, z: 1.693}
       harnessWidthScale: 1
       harnessDepthScale: 1
       harnessAnchorZ: 0
@@ -1292,10 +1292,10 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: hat_NavigatorCap
       prefabOverride: {fileID: 0}
-      position: {x: 0, y: 1.29, z: 0.024}
-      euler: {x: -9, y: 0, z: 0}
+      position: {x: 0, y: 1.4137373, z: 0.064}
+      euler: {x: -7, y: 0, z: 0}
       scale: 1
-      axisScale: {x: 1.63471, y: 1.63471, z: 1.63471}
+      axisScale: {x: 1.587, y: 1.63471, z: 1.502}
       harnessWidthScale: 1
       harnessDepthScale: 1
       harnessAnchorZ: 0
@@ -1307,10 +1307,10 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: hat_ObservatoryCap
       prefabOverride: {fileID: 0}
-      position: {x: -0.008, y: 1.368, z: -0.072}
-      euler: {x: -12, y: 0.000000010228681, z: -0.24481201}
+      position: {x: -0.008, y: 1.5191982, z: -0.021000002}
+      euler: {x: -9, y: 0.000000010228681, z: -0.24481201}
       scale: 1
-      axisScale: {x: 1.452192, y: 1.452192, z: 1.452192}
+      axisScale: {x: 1.435, y: 1.452192, z: 1.384}
       harnessWidthScale: 1
       harnessDepthScale: 1
       harnessAnchorZ: 0
@@ -1322,10 +1322,10 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: hat_SailorBeret
       prefabOverride: {fileID: 8862656744718775948, guid: 5586d3626f91ba24d8332aef881f982f, type: 3}
-      position: {x: -0.016, y: 1.403, z: -0.021}
-      euler: {x: -11, y: 0.000000019960163, z: 0.031816047}
+      position: {x: -0.016, y: 1.4091461, z: 0.012}
+      euler: {x: -9, y: 0.000000019960163, z: 0.031816047}
       scale: 1
-      axisScale: {x: 1.4208701, y: 1.4208701, z: 1.4208701}
+      axisScale: {x: 1.434, y: 1.4208701, z: 1.358}
       harnessWidthScale: 1
       harnessDepthScale: 1
       harnessAnchorZ: 0
@@ -1337,10 +1337,10 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: hat_SignalBeanie
       prefabOverride: {fileID: 0}
-      position: {x: -0.014, y: 1.348, z: -0.061}
-      euler: {x: -18.419495, y: -0.31555176, z: 1.0538433}
+      position: {x: -0.014, y: 1.4764041, z: -0.009000001}
+      euler: {x: -12, y: -0.31555176, z: 1.0538433}
       scale: 1
-      axisScale: {x: 1.43395, y: 1.43395, z: 1.43395}
+      axisScale: {x: 1.414, y: 1.43395, z: 1.335}
       harnessWidthScale: 1
       harnessDepthScale: 1
       harnessAnchorZ: 0
@@ -1367,9 +1367,9 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: scarf_NoriBlue
       prefabOverride: {fileID: 0}
-      position: {x: 0.018332204, y: 0.43201673, z: -0.06003895}
-      euler: {x: 0, y: -125, z: 0}
-      scale: 1.4167811
+      position: {x: -0.012, y: 0.42364538, z: -0.019000001}
+      euler: {x: 0, y: -157, z: 0}
+      scale: 1.387
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
       harnessDepthScale: 1
@@ -1382,9 +1382,174 @@ MonoBehaviour:
       harnessLowerDrop: 0
     - equipmentId: scarf_TikoCoral
       prefabOverride: {fileID: 0}
-      position: {x: 0.01795273, y: 0.34822434, z: -0.059779692}
-      euler: {x: 0, y: -125, z: 0}
-      scale: 1.3678205
+      position: {x: -0.025, y: 0.3457038, z: -0.009000001}
+      euler: {x: 0, y: -162, z: 0}
+      scale: 1.329
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: hat_Boom
+      prefabOverride: {fileID: 449158905789314963, guid: cedd7797b30288242ae224c1b85a6838, type: 3}
+      position: {x: 0, y: 1.405, z: -0.02}
+      euler: {x: 0, y: 0, z: 0}
+      scale: 1
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: scarf_Mint
+      prefabOverride: {fileID: 0}
+      position: {x: -0.012, y: 0.42364538, z: -0.019000001}
+      euler: {x: 0, y: -157, z: 0}
+      scale: 1.387
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: scarf_Honey
+      prefabOverride: {fileID: 0}
+      position: {x: -0.012, y: 0.42364538, z: -0.019000001}
+      euler: {x: 0, y: -157, z: 0}
+      scale: 1.387
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: scarf_Lilac
+      prefabOverride: {fileID: 0}
+      position: {x: -0.012, y: 0.42364538, z: -0.019000001}
+      euler: {x: 0, y: -157, z: 0}
+      scale: 1.387
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: hat_CloudReindeer
+      prefabOverride: {fileID: 5163363902508318695, guid: 7dbe3213cefaddd4182dde9fe4e0a5ac, type: 3}
+      position: {x: 0, y: 1.405, z: -0.02}
+      euler: {x: 0, y: 0, z: 0}
+      scale: 1
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: hat_CloudSanta
+      prefabOverride: {fileID: 804311235895076209, guid: 2926aeb7a59545347ac9ad5ae6b3b6f0, type: 3}
+      position: {x: 0, y: 1.548, z: -0.06}
+      euler: {x: 0, y: 0, z: 0}
+      scale: 1
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: hat_CloudFrog
+      prefabOverride: {fileID: 258071786035844481, guid: 3407c04dfb449f54f818fbabe3e7bc21, type: 3}
+      position: {x: 0, y: 1.548, z: -0.06}
+      euler: {x: 0, y: 0, z: 0}
+      scale: 1
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: hat_CloudKitten
+      prefabOverride: {fileID: 4399933771538829228, guid: 07856c8dfbfe06747a31df470dd5b3b4, type: 3}
+      position: {x: 0, y: 1.548, z: -0.06}
+      euler: {x: 0, y: 0, z: 0}
+      scale: 1
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: hat_CloudBerry
+      prefabOverride: {fileID: 3917761173291982468, guid: 5f4a98cea72b0f9418b29d94eacb3f0f, type: 3}
+      position: {x: 0, y: 1.548, z: -0.06}
+      euler: {x: 0, y: 0, z: 0}
+      scale: 1
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: hat_CloudBear
+      prefabOverride: {fileID: 6168785086242463969, guid: 5c6c703125dab614784dcf23b5efe60b, type: 3}
+      position: {x: 0, y: 1.548, z: -0.06}
+      euler: {x: 0, y: 0, z: 0}
+      scale: 1
+      axisScale: {x: 1, y: 1, z: 1}
+      harnessWidthScale: 1
+      harnessDepthScale: 1
+      harnessAnchorZ: 0
+      harnessForwardOffset: 0
+      harnessOutwardOffset: 0
+      harnessVerticalOffset: 0
+      harnessUpperDrop: 0
+      harnessLowerOutwardOffset: 0
+      harnessLowerDrop: 0
+    - equipmentId: hat_CloudStar
+      prefabOverride: {fileID: 4661738001794884, guid: 3d41a25b890aaaf4e836039ca4c42c6f, type: 3}
+      position: {x: 0, y: 1.405, z: -0.02}
+      euler: {x: 0, y: 0, z: 0}
+      scale: 1
       axisScale: {x: 1, y: 1, z: 1}
       harnessWidthScale: 1
       harnessDepthScale: 1

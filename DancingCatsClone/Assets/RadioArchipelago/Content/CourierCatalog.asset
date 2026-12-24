@@ -230,3 +230,58 @@ MonoBehaviour:
     kind: 2
     prefab: {fileID: 855142286409501207, guid: aea38154714d49540aa3a4f6ee986823, type: 3}
     icon: {fileID: 21300000, guid: 454d9ef287f6c164e94de4bab37fc495, type: 3}
+  - id: scarf_Mint
+    displayName: "\u041C\u044F\u0442\u043D\u044B\u0439 \u0448\u0430\u0440\u0444"
+    kind: 2
+    prefab: {fileID: 3356839987841674691, guid: 4ee9e02e9c7ca374da8a9b3cdc3cdd64, type: 3}
+    icon: {fileID: 21300000, guid: 023c571587a473348a188e1364acb161, type: 3}
+  - id: scarf_Honey
+    displayName: "\u041C\u0435\u0434\u043E\u0432\u044B\u0439 \u0448\u0430\u0440\u0444"
+    kind: 2
+    prefab: {fileID: 8896867869355683346, guid: f7960384e207dac43b36c46ddb3369e5, type: 3}
+    icon: {fileID: 21300000, guid: 0c8a41f58a503f741b45de288dcddc0e, type: 3}
+  - id: scarf_Lilac
+    displayName: "\u0421\u0438\u0440\u0435\u043D\u0435\u0432\u044B\u0439 \u0448\u0430\u0440\u0444"
+    kind: 2
+    prefab: {fileID: 4997721761408394105, guid: cfa73e28a4f6f194cb162e5fcf63e6fc, type: 3}
+    icon: {fileID: 21300000, guid: 01b740c23b5521e4cbd96d11e58f4896, type: 3}
+  - id: hat_Boom
+    displayName: "\u041D\u0430\u0443\u0448\u043D\u0438\u043A\u0438 \xAB\u0411\u0443\u043C\xBB"
+    kind: 1
+    prefab: {fileID: 1485750882307925296, guid: 0dd690b4667804b4a97bb3b4fb1bf3ac, type: 3}
+    icon: {fileID: 21300000, guid: 8e74baa7619bc9044b6e8f6f2cc3c201, type: 3}
+  - id: hat_CloudReindeer
+    displayName: "\u041E\u043B\u0435\u043D\u044C\u0438 \u0443\u0448\u043A\u0438"
+    kind: 1
+    prefab: {fileID: 370543085478632603, guid: be82611a2cb42af458c85e00ccbc39ac, type: 3}
+    icon: {fileID: 21300000, guid: 184a0f3053ef8f54992bdaab64645e0b, type: 3}
+  - id: hat_CloudSanta
+    displayName: "\u041A\u043E\u043B\u043F\u0430\u043A \u0421\u0430\u043D\u0442\u044B"
+    kind: 1
+    prefab: {fileID: 6988585997658060111, guid: 1a75ba839f5d8c34d8e576f719b1d197, type: 3}
+    icon: {fileID: 21300000, guid: 7b53337e5d3f94b49befca65c645e92e, type: 3}
+  - id: hat_CloudFrog
+    displayName: "\u041B\u044F\u0433\u0443\u0448\u043E\u043D\u043E\u043A"
+    kind: 1
+    prefab: {fileID: 2432958607820081702, guid: a95247da5b0f7c94ea54636e46b6e8e0, type: 3}
+    icon: {fileID: 21300000, guid: 00fc35c7277c752458c3dc8a9df50308, type: 3}
+  - id: hat_CloudKitten
+    displayName: "\u041A\u043E\u0442\u0451\u043D\u043E\u043A"
+    kind: 1
+    prefab: {fileID: 2494429526309676631, guid: e5219eef4f96dae45be68b3e4df891f8, type: 3}
+    icon: {fileID: 21300000, guid: 05b43f1be2f905d42af57440b9f5abdc, type: 3}
+  - id: hat_CloudBerry
+    displayName: "\u041A\u043B\u0443\u0431\u043D\u0438\u0447\u043A\u0430"
+    kind: 1
+    prefab: {fileID: 4369755917034266893, guid: 8fb76bd23524f2b4198800168757ec87, type: 3}
+    icon: {fileID: 21300000, guid: 872c711f314aa794297c5ae151b8b953, type: 3}
+  - id: hat_CloudBear
+    displayName: "\u041C\u0435\u0434\u0432\u0435\u0436\u043E\u043D\u043E\u043A"
+    kind: 1
+    prefab: {fileID: 1273829617265784845, guid: 0529edf54d53a0347bd4026453577b08, type: 3}
+    icon: {fileID: 21300000, guid: 75eac90402ac0d74d8c83673abb9183b, type: 3}
+  - id: hat_CloudStar
+    displayName: "\u0417\u0432\u0451\u0437\u0434\u043D\u044B\u0435 \u043D\u0430\u0443\u0448\u043D\u0438\u043A\u0438"
+    kind: 1
+    prefab: {fileID: 2391372610743013024, guid: 06ded5f2a5c612344ad4340eeb397d38, type: 3}
+    icon: {fileID: 21300000, guid: 9ebaaab57e379954487792315affc949, type: 3}

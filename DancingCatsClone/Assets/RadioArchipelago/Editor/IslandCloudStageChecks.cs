@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -66,7 +66,7 @@ namespace RadioArchipelago.Editor
             var moon = Load(MoonPath);
             var snapshots = new Dictionary<string, string>();
             var report = new Report { checkedUtc = DateTime.UtcNow.ToString("O") };
-            foreach (string path in new[] { IslandPilotJobs.DefinitionPath, IslandReliefJobs.DefinitionPath, IslandAbyssJobs.DefinitionPath })
+            foreach (string path in new[] { IslandAbyssJobs.DefinitionPath })
             {
                 var earlier = Load(path);
                 Require(!earlier.SparseCloudSteps && (earlier.CloudStepRanges == null || earlier.CloudStepRanges.Length == 0),
@@ -147,7 +147,7 @@ namespace RadioArchipelago.Editor
                 var formCounts = new int[5]; var sizeCounts = new int[CloudSizes.Length];
                 report.clouds = new CloudEvidence[entries.Length];
                 report.cloudsPerAirWindow = windows == null ? Array.Empty<int>() : new int[windows.Length];
-                var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+                var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
                 for (int i = 0; i < entries.Length; i++)
                 {
                     object item = entries.GetValue(i); float station = Value<float>(item, "distance");
@@ -280,12 +280,12 @@ namespace RadioArchipelago.Editor
             return distance - extent - .12f;
         }
 
-        private static bool MatchesLanding(MapTimeline map, IslandStageDefinition definition, IslandRoute route, Vector3 position, float station)
+        private static bool MatchesLanding(Beatmap map, IslandStageDefinition definition, IslandRoute route, Vector3 position, float station)
         {
             if (map?.elements == null) return false;
             IslandRoute.Frame frame = route.Evaluate(station);
             float lateral = Vector3.Dot(position - frame.Position, frame.Right);
-            foreach (MapElement element in map.elements)
+            foreach (PadNote element in map.elements)
             {
                 if (element == null || element.updateType != 0 || (element.id != 0 && element.id != 1 && element.id != 4)) continue;
                 float distance = definition.StartDistance + element.pos.z * definition.DistanceScale;

@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 using System.Reflection;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -92,6 +92,7 @@ namespace RadioArchipelago.Editor
                 Equal(original, fixture.ViewMesh.vertices, "Default spread changed original effect geometry.");
             }
             CheckNativeProgressHoldBands();
+            CheckRoundedInlay();
             CheckWholeHoldAndAttachedRadioCursor();
             Debug.Log("ISLAND_PROJECTION_CACHE_PASS static/skin reuse; translation, rotation, spring and bone/blend-shape invalidation; live materials/visibility; exact geometry parity.");
         }
@@ -100,7 +101,7 @@ namespace RadioArchipelago.Editor
         {
             using (var legacy = new Fixture(false, true, false))
             {
-                legacy.AdvanceHold(4); legacy.Tick(); legacy.RequireBandRange(1, 2);
+                legacy.UpdateHoldFill(4); legacy.Tick(); legacy.RequireBandRange(1, 2);
                 Require(legacy.Counter("DebugAdvancedHoldBandCount") == 0, "A legacy Hold band was remapped.");
                 legacy.AdvanceNativeFill(4); legacy.Tick(); legacy.RequireBandRange(0, 4);
             }
@@ -109,7 +110,7 @@ namespace RadioArchipelago.Editor
                 {
                     fixture.EnableParity(); fixture.Tick(); fixture.RequireBandRange(1, 2);
                     int before = fixture.Counter("GeometryRebuildCount");
-                    fixture.AdvanceHold(4); fixture.Tick(); fixture.RequireBandRange(1, 2);
+                    fixture.UpdateHoldFill(4); fixture.Tick(); fixture.RequireBandRange(1, 2);
                     Require(fixture.Counter("GeometryRebuildCount") == before,
                         "Body progress rewrote a native band whose source pose did not change.");
                     Require(fixture.Counter("DebugAdvancedHoldBandCount") == 1, "The native progress band was not observed.");
@@ -124,7 +125,7 @@ namespace RadioArchipelago.Editor
                     }
                     int reused = fixture.Counter("GeometryReuseCount");
                     fixture.Tick(); Require(fixture.Counter("GeometryReuseCount") == reused + 1, "A stationary Hold band failed to reuse geometry.");
-                    fixture.AdvanceHold(11); fixture.Tick(); fixture.RequireBandRange(0, 10);
+                    fixture.UpdateHoldFill(11); fixture.Tick(); fixture.RequireBandRange(0, 10);
                     fixture.Pivot.gameObject.SetActive(false); fixture.Tick();
                     Require(!fixture.View.enabled && fixture.Counter("DebugAdvancedHoldBandCount") == 0,
                         "An expired ceramic support left its band visible.");
@@ -134,11 +135,55 @@ namespace RadioArchipelago.Editor
                 }
             using (var collapsed = new Fixture(false, true, true, .00001f))
             {
-                collapsed.AdvanceHold(4); collapsed.Tick(); collapsed.RequireBandRange(1, 1.00001f);
+                collapsed.UpdateHoldFill(4); collapsed.Tick(); collapsed.RequireBandRange(1, 1.00001f);
                 Require(collapsed.Metric("MaxHoldTessellationChartEdge") <= .75f,
                     "A tiny native fill pose expanded into coarse triangles.");
             }
             Debug.Log("ISLAND_HOLD_BAND_PASS static/skinned native Follow fill preserved; prefix advances to player; stationary reuse; legacy unchanged; expired support hidden; native fish line omitted.");
+        }
+
+        private static void CheckRoundedInlay()
+        {
+            var points = new[] { Vector3.zero, new Vector3(0,0,10), new Vector3(2,0,16),
+                new Vector3(12,0,24), new Vector3(40,0,28), new Vector3(40,0,0) };
+            float perimeter = new IslandRoute(points).Length;
+            var route = new IslandRoute(points,new IslandElevationProfile(perimeter,true,new[] {
+                new IslandElevationProfile.Key(0,0), new IslandElevationProfile.Key(14,4),
+                new IslandElevationProfile.Key(35,1), new IslandElevationProfile.Key(perimeter,0) }));
+            foreach (float stretch in new[] { .45f, 1.18f, 2.4f })
+            using (var fixture = new Fixture(false,true,true,inlayRoute:route,distanceScale:stretch))
+            {
+                fixture.EnableParity();
+                float y0=route.Evaluate(10).Position.y, y1=route.Evaluate(10+10*stretch).Position.y;
+                foreach (float z in new[] { .0001f, .05f, 3f, 7f, 9.5f, 10f })
+                {
+                    fixture.UpdateHoldFill(z);
+                    fixture.Source.transform.localScale = new Vector3(1,1,z);
+                    fixture.Tick();
+                    var vertices=fixture.ViewMesh.vertices;
+                    var uv=fixture.ViewMesh.uv;
+                    int rear=0, front=0;
+                    for(int i=0;i<vertices.Length;i++)
+                    {
+                        if (Mathf.Abs(uv[i].y-.5f)<.00001f) continue;
+                        bool entry=uv[i].y<.5f;
+                        if (entry) rear++; else front++;
+                        float at=entry ? 0 : z;
+                        var center=route.Evaluate(10+at*stretch).Position;
+                        center.y=Mathf.Lerp(y0,y1,at/10)+fixture.Mapping.TileElevation;
+                        Require(Mathf.Abs(Vector3.Distance(vertices[i],center)-.4f)<.0001f,
+                            "A cap was stretched by fill distance, terrain grade or chart scale.");
+                    }
+                    Require(rear>=16 && front>=16, "Both ends of the white trail must be rounded.");
+                    Require(fixture.Metric("MaxHoldTessellationChartEdge") <= .75f &&
+                        fixture.Metric("DebugMaxHoldBandOutsideSupport") < .00001f,
+                        "Rounded trail left the ceramic support or became too coarse.");
+                    fixture.Tick();
+                }
+                Require(fixture.Counter("GeometryParityChecks")>=6 && fixture.Counter("GeometryParityFailures")==0,
+                    "Rounded inlay cache disagrees with live geometry.");
+            }
+            Debug.Log("CLOUD_BEAT_INLAY_PASS round entry and exit, true radius on curves and grades, 3 chart scales.");
         }
 
         private static void CheckWholeHoldAndAttachedRadioCursor()
@@ -207,37 +252,38 @@ namespace RadioArchipelago.Editor
             internal readonly Transform Pivot, Bone;
             internal readonly SkinnedMeshRenderer Skin;
             internal readonly Transform Actor;
-            internal readonly OriginalTile Owner;
+            internal readonly RhythmPad Owner;
             private readonly IslandHoldSurface styled;
             internal IslandStageDefinition Mapping => definition;
             internal Mesh ViewMesh => (Mesh)Get(effect, "viewMesh");
             internal MeshRenderer View => (MeshRenderer)Get(effect, "view");
 
-            internal Fixture(bool skinned, bool hold = false, bool unified = false, float nativeBandSpan = 1)
+            internal Fixture(bool skinned, bool hold = false, bool unified = false, float nativeBandSpan = 1,
+                IslandRoute inlayRoute = null, float distanceScale = 1)
             {
                 scene = EditorSceneManager.NewPreviewScene();
                 root = new GameObject("Projection cache check"); SceneManager.MoveGameObjectToScene(root, scene);
                 var stage = root.AddComponent<IslandStagePresentation>();
-                var game = root.AddComponent<OriginalPlayController>();
+                var game = root.AddComponent<IslandRun>();
                 Actor = Child("Actor");
-                typeof(OriginalPlayController).GetProperty("Actor", Members).SetValue(game, Actor);
+                typeof(IslandRun).GetProperty("Actor", Members).SetValue(game, Actor);
                 definition = ScriptableObject.CreateInstance<IslandStageDefinition>();
-                definition.StartDistance = 10; definition.DistanceScale = 1;
+                definition.StartDistance = 10; definition.DistanceScale = distanceScale;
                 definition.UnifiedHoldTiles = unified;
-                definition.HoldTracerShader = Shader.Find("DancingCatsClone/Recovered/Shader Graphs/Cats_Ecolor_A");
+                definition.HoldTracerShader = Shader.Find("CloudBeat/Signal Glass");
                 projection = root.AddComponent<IslandParticleProjection>();
-                projection.Initialize(new IslandRoute(new[] { new Vector3(0, 0, -10), Vector3.zero, new Vector3(0, 0, 10), new Vector3(0, 0, 20), new Vector3(20, 0, 20), new Vector3(20, 0, -10) }), definition);
-                var owner = Child("Native tile").gameObject.AddComponent<OriginalTile>();
+                var testRoute = inlayRoute ?? new IslandRoute(new[] { new Vector3(0, 0, -10), Vector3.zero, new Vector3(0, 0, 10), new Vector3(0, 0, 20), new Vector3(20, 0, 20), new Vector3(20, 0, -10) });
+                projection.Initialize(testRoute, definition);
+                var owner = Child("Native tile").gameObject.AddComponent<RhythmPad>();
                 Owner = owner;
-                owner.owner = game; owner.element = new MapElement { id = hold ? 2 : 0, mfendPos = hold ? 10 : 0 }; owner.initialZ = 0;
-                if (hold) owner.segment = new MapSegment { endZ = 10 };
+                owner.owner = game; owner.element = new PadNote { id = hold ? 2 : 0, mfendPos = hold ? 10 : 0 }; owner.initialZ = 0;
+                if (hold) owner.segment = new BeatPhrase { endZ = 10 };
                 Pivot = Child("Spring proxy");
                 var stateType = typeof(IslandStagePresentation).GetNestedType("TileProxy", BindingFlags.NonPublic);
                 state = Activator.CreateInstance(stateType, true); Set(state, "source", owner); Set(state, "view", Pivot); Set(state, "scale", 1f);
                 if (hold && unified)
                 {
-                    var route = new IslandRoute(new[] { new Vector3(0, 0, -10), Vector3.zero, new Vector3(0, 0, 10), new Vector3(0, 0, 20), new Vector3(20, 0, 20), new Vector3(20, 0, -10) });
-                    styled = new IslandHoldSurface(route, definition, 0, 10, 0, 0, .65f);
+                    styled = new IslandHoldSurface(testRoute, definition, 0, 10, 0, 0, .65f);
                     Set(state, "styledSpan", styled); Set(state, "span", true);
                 }
                 ((IDictionary)Get(stage, "proxyBySource")).Add(owner, state);
@@ -247,7 +293,9 @@ namespace RadioArchipelago.Editor
                 native.normals = new[] { Vector3.up, Vector3.up, Vector3.up };
                 native.tangents = new[] { new Vector4(1, 0, 0, 1), new Vector4(1, 0, 0, 1), new Vector4(1, 0, 0, 1) };
                 var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Hidden/InternalErrorShader");
-                material = new Material(shader); AlternateMaterial = new Material(shader);
+                material = new Material(inlayRoute != null ? definition.HoldTracerShader : shader);
+                if (inlayRoute != null) material.SetFloat("_SoftEdge",1);
+                AlternateMaterial = new Material(shader);
                 var source = Child(hold ? "Hold_Light" : "Effect_Test"); source.SetParent(owner.transform, false);
                 if (skinned)
                 {
@@ -268,13 +316,13 @@ namespace RadioArchipelago.Editor
             private Transform Child(string name) { var child = new GameObject(name).transform; child.SetParent(root.transform, false); return child; }
             internal int Counter(string name) => (int)(typeof(IslandParticleProjection).GetProperty(name, Members)?.GetValue(projection) ?? 0);
             internal float Metric(string name) => (float)typeof(IslandParticleProjection).GetProperty(name, Members).GetValue(projection);
-            internal void AdvanceHold(float z)
+            internal void UpdateHoldFill(float z)
             {
                 Owner.consumed = true; Actor.position = Vector3.forward * z; styled?.Advance(z);
             }
             internal void AdvanceNativeFill(float z)
             {
-                AdvanceHold(z);
+                UpdateHoldFill(z);
                 // Native Hold_Light is skinned between its fixed entry and a
                 // Follow bone moved to the player. These equivalent source
                 // poses exercise both supported mesh projection paths.

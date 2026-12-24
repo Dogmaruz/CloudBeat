@@ -73,5 +73,23 @@ crashlytics-build.properties
 
 # Original user-provided model archives stay local; portable prepared rigs are versioned.
 /Docs/Design/RadioArchipelago/ModelReferences/*/*.zip
-/ArtSource/RadioArchipelago/Tools/__pycache__/
-/Tools/RhythmAnalysis/__pycache__/
+__pycache__/
+*.pyc
+
+# Local signing keys and publisher configuration
+*.keystore
+*.jks
+*.p12
+*.pfx
+**/Privacy/owner.json
+
+# Local design work, old test output and intermediate model exports
+/ArtSource/
+/Docs/*
+!/Docs/Release/
+/Docs/Release/*
+!/Docs/Release/CloudBeat1/
+/Docs/Release/CloudBeat1/*
+!/Docs/Release/CloudBeat1/Privacy/
+/Tools/*
+!/Tools/CloudBeatRelease/

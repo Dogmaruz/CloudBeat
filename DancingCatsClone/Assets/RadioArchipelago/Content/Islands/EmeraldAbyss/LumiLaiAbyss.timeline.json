@@ -967,15 +967,15 @@
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 4,
             "sourceIndex": 28,
-            "updateType": 0,
+            "updateType": 2,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "Follow",
+            "kind": "Follow",
             "ext": "",
             "pos": {
-                "x": 0.0,
+                "x": -0.2549999952316284,
                 "y": 0.0,
                 "z": 71.38916015625
             },
@@ -990,23 +990,23 @@
             },
             "begin": 50.0,
             "end": 5.0,
-            "mfendPos": 0.0,
-            "jumpDistance": 2.6589584350585939,
+            "mfendPos": 4.409980773925781,
+            "jumpDistance": 0.0,
             "gameTime": 10.98294802384186,
             "audioTime": 10.382948,
             "audioSampleFromPosition": 457888.0068000001,
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 5,
             "sourceIndex": 29,
             "updateType": 0,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "FollowMid",
+            "kind": "FollowMid",
             "ext": "",
             "pos": {
-                "x": -0.675000011920929,
+                "x": 0.1519850343465805,
                 "y": 0.0,
                 "z": 74.0481185913086
             },
@@ -1022,22 +1022,22 @@
             "begin": 50.0,
             "end": 5.0,
             "mfendPos": 0.0,
-            "jumpDistance": 1.7510223388671876,
+            "jumpDistance": 0.0,
             "gameTime": 11.39201802384186,
             "audioTime": 10.792018,
             "audioSampleFromPosition": 475927.9938,
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 6,
             "sourceIndex": 30,
             "updateType": 0,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "FollowEnd",
+            "kind": "FollowEnd",
             "ext": "",
             "pos": {
-                "x": -0.675000011920929,
+                "x": 0.41999998688697817,
                 "y": 0.0,
                 "z": 75.79914093017578
             },
@@ -2964,15 +2964,15 @@
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 4,
             "sourceIndex": 91,
-            "updateType": 0,
+            "updateType": 2,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "Follow",
+            "kind": "Follow",
             "ext": "",
             "pos": {
-                "x": -0.675000011920929,
+                "x": -0.41999998688697817,
                 "y": 0.0,
                 "z": 265.42816162109377
             },
@@ -2987,23 +2987,23 @@
             },
             "begin": 50.0,
             "end": 5.0,
-            "mfendPos": 0.0,
-            "jumpDistance": 3.502044677734375,
+            "mfendPos": 6.096160888671875,
+            "jumpDistance": 0.0,
             "gameTime": 40.835102023841859,
             "audioTime": 40.235102,
             "audioSampleFromPosition": 1774367.9982,
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 5,
             "sourceIndex": 92,
             "updateType": 0,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "FollowMid",
+            "kind": "FollowMid",
             "ext": "",
             "pos": {
-                "x": -1.2999999523162842,
+                "x": 0.06255338340997696,
                 "y": 0.0,
                 "z": 268.9302062988281
             },
@@ -3019,22 +3019,22 @@
             "begin": 50.0,
             "end": 5.0,
             "mfendPos": 0.0,
-            "jumpDistance": 2.5941162109375,
+            "jumpDistance": 0.0,
             "gameTime": 41.37387802384186,
             "audioTime": 40.773878,
             "audioSampleFromPosition": 1798128.0198000002,
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 6,
             "sourceIndex": 93,
             "updateType": 0,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "FollowEnd",
+            "kind": "FollowEnd",
             "ext": "",
             "pos": {
-                "x": -0.675000011920929,
+                "x": 0.41999998688697817,
                 "y": 0.0,
                 "z": 271.5243225097656
             },
@@ -5609,15 +5609,15 @@
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 4,
             "sourceIndex": 171,
-            "updateType": 0,
+            "updateType": 2,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "Follow",
+            "kind": "Follow",
             "ext": "",
             "pos": {
-                "x": -0.675000011920929,
+                "x": 0.41999998688697817,
                 "y": 0.0,
                 "z": 494.4227294921875
             },
@@ -5632,23 +5632,23 @@
             },
             "begin": 50.0,
             "end": 5.0,
-            "mfendPos": 0.0,
-            "jumpDistance": 2.658935546875,
+            "mfendPos": 4.40997314453125,
+            "jumpDistance": 0.0,
             "gameTime": 76.06503402384186,
             "audioTime": 75.465034,
             "audioSampleFromPosition": 3328007.9994,
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 5,
             "sourceIndex": 172,
             "updateType": 0,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "FollowMid",
+            "kind": "FollowMid",
             "ext": "",
             "pos": {
-                "x": -0.675000011920929,
+                "x": -0.08647026866674423,
                 "y": 0.0,
                 "z": 497.0816650390625
             },
@@ -5664,22 +5664,22 @@
             "begin": 50.0,
             "end": 5.0,
             "mfendPos": 0.0,
-            "jumpDistance": 1.75103759765625,
+            "jumpDistance": 0.0,
             "gameTime": 76.47410402384186,
             "audioTime": 75.874104,
             "audioSampleFromPosition": 3346047.9864000005,
             "holdTicks": []
         },
         {
-            "id": 0,
+            "id": 6,
             "sourceIndex": 173,
             "updateType": 0,
             "msLeft": 0,
-            "name": "Jump",
-            "kind": "Jump",
+            "name": "FollowEnd",
+            "kind": "FollowEnd",
             "ext": "",
             "pos": {
-                "x": -0.675000011920929,
+                "x": -0.41999998688697817,
                 "y": 0.0,
                 "z": 498.83270263671877
             },
@@ -7461,103 +7461,65 @@
         },
         {
             "sourceIndex": 28,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": 0.0,
+            "id": 4,
+            "kind": "Follow",
+            "name": "Follow",
+            "x": -0.2549999952316284,
             "z": 71.38916015625,
-            "endZ": 71.38916015625,
+            "endZ": 75.79914093017578,
             "gameTime": 10.98294802384186,
             "audioTime": 10.382948,
-            "endGameTime": 10.98294802384186,
-            "endAudioTime": 10.382948,
-            "duration": 0.0,
-            "elementIndices": [
-                28
-            ],
-            "holdTicks": [],
-            "path": [],
-            "motion": {
-                "updateType": 0,
-                "msLeft": 0,
-                "begin": 50.0,
-                "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 2.6589584350585939,
-                "mstartPos": {
-                    "x": 0.0,
-                    "y": 0.0,
-                    "z": 0.0
-                },
-                "se": {
-                    "x": 0.7749999761581421,
-                    "y": -0.7749999761581421
-                },
-                "ext": ""
-            }
-        },
-        {
-            "sourceIndex": 29,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": -0.675000011920929,
-            "z": 74.0481185913086,
-            "endZ": 74.0481185913086,
-            "gameTime": 11.39201802384186,
-            "audioTime": 10.792018,
-            "endGameTime": 11.39201802384186,
-            "endAudioTime": 10.792018,
-            "duration": 0.0,
-            "elementIndices": [
-                29
-            ],
-            "holdTicks": [],
-            "path": [],
-            "motion": {
-                "updateType": 0,
-                "msLeft": 0,
-                "begin": 50.0,
-                "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 1.7510223388671876,
-                "mstartPos": {
-                    "x": 0.0,
-                    "y": 0.0,
-                    "z": 0.0
-                },
-                "se": {
-                    "x": 0.7749999761581421,
-                    "y": -0.7749999761581421
-                },
-                "ext": ""
-            }
-        },
-        {
-            "sourceIndex": 30,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": -0.675000011920929,
-            "z": 75.79914093017578,
-            "endZ": 75.79914093017578,
-            "gameTime": 11.661406023841858,
-            "audioTime": 11.061406,
             "endGameTime": 11.661406023841858,
             "endAudioTime": 11.061406,
-            "duration": 0.0,
+            "duration": 0.6784579999999991,
             "elementIndices": [
+                28,
+                29,
                 30
             ],
             "holdTicks": [],
-            "path": [],
+            "path": [
+                {
+                    "sourceIndex": 28,
+                    "updateType": 2,
+                    "msLeft": 0,
+                    "kind": "Follow",
+                    "x": -0.2549999952316284,
+                    "z": 71.38916015625,
+                    "gameTime": 10.98294802384186,
+                    "audioTime": 10.382948,
+                    "relativeTime": 0.0
+                },
+                {
+                    "sourceIndex": 29,
+                    "updateType": 0,
+                    "msLeft": 0,
+                    "kind": "FollowMid",
+                    "x": 0.1519850343465805,
+                    "z": 74.0481185913086,
+                    "gameTime": 11.39201802384186,
+                    "audioTime": 10.792018,
+                    "relativeTime": 0.4090699999999998
+                },
+                {
+                    "sourceIndex": 30,
+                    "updateType": 0,
+                    "msLeft": 0,
+                    "kind": "FollowEnd",
+                    "x": 0.41999998688697817,
+                    "z": 75.79914093017578,
+                    "gameTime": 11.661406023841858,
+                    "audioTime": 11.061406,
+                    "relativeTime": 0.6784579999999991
+                }
+            ],
             "motion": {
-                "updateType": 0,
+                "updateType": 2,
                 "msLeft": 0,
                 "begin": 50.0,
                 "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 3.3723373413085939,
+                "mfendPos": 4.409980773925781,
+                "jumpDistance": 0.0,
                 "mstartPos": {
                     "x": 0.0,
                     "y": 0.0,
@@ -9836,103 +9798,65 @@
         },
         {
             "sourceIndex": 91,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": -0.675000011920929,
+            "id": 4,
+            "kind": "Follow",
+            "name": "Follow",
+            "x": -0.41999998688697817,
             "z": 265.42816162109377,
-            "endZ": 265.42816162109377,
+            "endZ": 271.5243225097656,
             "gameTime": 40.835102023841859,
             "audioTime": 40.235102,
-            "endGameTime": 40.835102023841859,
-            "endAudioTime": 40.235102,
-            "duration": 0.0,
-            "elementIndices": [
-                91
-            ],
-            "holdTicks": [],
-            "path": [],
-            "motion": {
-                "updateType": 0,
-                "msLeft": 0,
-                "begin": 50.0,
-                "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 3.502044677734375,
-                "mstartPos": {
-                    "x": 0.0,
-                    "y": 0.0,
-                    "z": 0.0
-                },
-                "se": {
-                    "x": 0.7749999761581421,
-                    "y": -0.7749999761581421
-                },
-                "ext": ""
-            }
-        },
-        {
-            "sourceIndex": 92,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": -1.2999999523162842,
-            "z": 268.9302062988281,
-            "endZ": 268.9302062988281,
-            "gameTime": 41.37387802384186,
-            "audioTime": 40.773878,
-            "endGameTime": 41.37387802384186,
-            "endAudioTime": 40.773878,
-            "duration": 0.0,
-            "elementIndices": [
-                92
-            ],
-            "holdTicks": [],
-            "path": [],
-            "motion": {
-                "updateType": 0,
-                "msLeft": 0,
-                "begin": 50.0,
-                "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 2.5941162109375,
-                "mstartPos": {
-                    "x": 0.0,
-                    "y": 0.0,
-                    "z": 0.0
-                },
-                "se": {
-                    "x": 0.7749999761581421,
-                    "y": -0.7749999761581421
-                },
-                "ext": ""
-            }
-        },
-        {
-            "sourceIndex": 93,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": -0.675000011920929,
-            "z": 271.5243225097656,
-            "endZ": 271.5243225097656,
-            "gameTime": 41.772971023841858,
-            "audioTime": 41.172971,
             "endGameTime": 41.772971023841858,
             "endAudioTime": 41.172971,
-            "duration": 0.0,
+            "duration": 0.9378689999999992,
             "elementIndices": [
+                91,
+                92,
                 93
             ],
             "holdTicks": [],
-            "path": [],
+            "path": [
+                {
+                    "sourceIndex": 91,
+                    "updateType": 2,
+                    "msLeft": 0,
+                    "kind": "Follow",
+                    "x": -0.41999998688697817,
+                    "z": 265.42816162109377,
+                    "gameTime": 40.835102023841859,
+                    "audioTime": 40.235102,
+                    "relativeTime": 0.0
+                },
+                {
+                    "sourceIndex": 92,
+                    "updateType": 0,
+                    "msLeft": 0,
+                    "kind": "FollowMid",
+                    "x": 0.06255338340997696,
+                    "z": 268.9302062988281,
+                    "gameTime": 41.37387802384186,
+                    "audioTime": 40.773878,
+                    "relativeTime": 0.5387760000000057
+                },
+                {
+                    "sourceIndex": 93,
+                    "updateType": 0,
+                    "msLeft": 0,
+                    "kind": "FollowEnd",
+                    "x": 0.41999998688697817,
+                    "z": 271.5243225097656,
+                    "gameTime": 41.772971023841858,
+                    "audioTime": 41.172971,
+                    "relativeTime": 0.9378689999999992
+                }
+            ],
             "motion": {
-                "updateType": 0,
+                "updateType": 2,
                 "msLeft": 0,
                 "begin": 50.0,
                 "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 2.52923583984375,
+                "mfendPos": 6.096160888671875,
+                "jumpDistance": 0.0,
                 "mstartPos": {
                     "x": 0.0,
                     "y": 0.0,
@@ -12961,103 +12885,65 @@
         },
         {
             "sourceIndex": 171,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": -0.675000011920929,
+            "id": 4,
+            "kind": "Follow",
+            "name": "Follow",
+            "x": 0.41999998688697817,
             "z": 494.4227294921875,
-            "endZ": 494.4227294921875,
+            "endZ": 498.83270263671877,
             "gameTime": 76.06503402384186,
             "audioTime": 75.465034,
-            "endGameTime": 76.06503402384186,
-            "endAudioTime": 75.465034,
-            "duration": 0.0,
-            "elementIndices": [
-                171
-            ],
-            "holdTicks": [],
-            "path": [],
-            "motion": {
-                "updateType": 0,
-                "msLeft": 0,
-                "begin": 50.0,
-                "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 2.658935546875,
-                "mstartPos": {
-                    "x": 0.0,
-                    "y": 0.0,
-                    "z": 0.0
-                },
-                "se": {
-                    "x": 0.7749999761581421,
-                    "y": -0.7749999761581421
-                },
-                "ext": ""
-            }
-        },
-        {
-            "sourceIndex": 172,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": -0.675000011920929,
-            "z": 497.0816650390625,
-            "endZ": 497.0816650390625,
-            "gameTime": 76.47410402384186,
-            "audioTime": 75.874104,
-            "endGameTime": 76.47410402384186,
-            "endAudioTime": 75.874104,
-            "duration": 0.0,
-            "elementIndices": [
-                172
-            ],
-            "holdTicks": [],
-            "path": [],
-            "motion": {
-                "updateType": 0,
-                "msLeft": 0,
-                "begin": 50.0,
-                "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 1.75103759765625,
-                "mstartPos": {
-                    "x": 0.0,
-                    "y": 0.0,
-                    "z": 0.0
-                },
-                "se": {
-                    "x": 0.7749999761581421,
-                    "y": -0.7749999761581421
-                },
-                "ext": ""
-            }
-        },
-        {
-            "sourceIndex": 173,
-            "id": 0,
-            "kind": "Jump",
-            "name": "Jump",
-            "x": -0.675000011920929,
-            "z": 498.83270263671877,
-            "endZ": 498.83270263671877,
-            "gameTime": 76.74349202384185,
-            "audioTime": 76.143492,
             "endGameTime": 76.74349202384185,
             "endAudioTime": 76.143492,
-            "duration": 0.0,
+            "duration": 0.678457999999992,
             "elementIndices": [
+                171,
+                172,
                 173
             ],
             "holdTicks": [],
-            "path": [],
+            "path": [
+                {
+                    "sourceIndex": 171,
+                    "updateType": 2,
+                    "msLeft": 0,
+                    "kind": "Follow",
+                    "x": 0.41999998688697817,
+                    "z": 494.4227294921875,
+                    "gameTime": 76.06503402384186,
+                    "audioTime": 75.465034,
+                    "relativeTime": 0.0
+                },
+                {
+                    "sourceIndex": 172,
+                    "updateType": 0,
+                    "msLeft": 0,
+                    "kind": "FollowMid",
+                    "x": -0.08647026866674423,
+                    "z": 497.0816650390625,
+                    "gameTime": 76.47410402384186,
+                    "audioTime": 75.874104,
+                    "relativeTime": 0.4090699999999998
+                },
+                {
+                    "sourceIndex": 173,
+                    "updateType": 0,
+                    "msLeft": 0,
+                    "kind": "FollowEnd",
+                    "x": -0.41999998688697817,
+                    "z": 498.83270263671877,
+                    "gameTime": 76.74349202384185,
+                    "audioTime": 76.143492,
+                    "relativeTime": 0.678457999999992
+                }
+            ],
             "motion": {
-                "updateType": 0,
+                "updateType": 2,
                 "msLeft": 0,
                 "begin": 50.0,
                 "end": 5.0,
-                "mfendPos": 0.0,
-                "jumpDistance": 3.372344970703125,
+                "mfendPos": 4.40997314453125,
+                "jumpDistance": 0.0,
                 "mstartPos": {
                     "x": 0.0,
                     "y": 0.0,

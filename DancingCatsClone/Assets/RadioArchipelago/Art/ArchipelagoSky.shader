@@ -29,10 +29,11 @@ Shader "RadioArchipelago/Archipelago Sky"
         {
             Name "ArchipelagoSky"
             HLSLPROGRAM
-            #pragma target 2.0
+            #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "IslandSkylight.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ZenithColor, _HorizonColor, _AbyssColor, _CloudColor;
@@ -84,6 +85,7 @@ Shader "RadioArchipelago/Archipelago Sky"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float3 direction = normalize(input.directionWS);
+                if (_RA_WeatherParams.x > .5) return half4(IslandSky(direction, 0), 1);
                 float up = saturate(direction.y);
                 float down = saturate(-direction.y);
                 half3 sky = lerp(_HorizonColor.rgb, _ZenithColor.rgb, smoothstep(0, 1, up));

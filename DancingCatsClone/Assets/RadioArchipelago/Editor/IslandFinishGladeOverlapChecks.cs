@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -14,7 +14,6 @@ namespace RadioArchipelago.Editor
     /// <summary>Reproduces phase-aliasing of the generated final meadow over earlier visits to the same world.</summary>
     public static class IslandFinishGladeOverlapChecks
     {
-        [Serializable] private sealed class RouteDocument { public Vector3[] points = Array.Empty<Vector3>(); }
         [Serializable] public sealed class Coverage
         {
             public int sourceIndex;
@@ -41,7 +40,7 @@ namespace RadioArchipelago.Editor
         [Serializable] public sealed class Report
         {
             public string checkedUtc, definitionDependencyHash;
-            public string scope = "Actual scene-owned IslandFinishGlade meshes and top-triangle sampling for every earlier epoch in the current chart. Potential intersections are reported even while hidden; no intersection is required. A separate frozen original source64 fixture retains the old failure as a positive control. Main FBX is not altered.";
+            public string scope = "Current Emerald path over repeated visits, earlier tile bodies, generated shoreline geometry and visibility. A frozen source64 fixture keeps the original overlap as a positive control.";
             public bool constructedActive, firstWindowBodyBuried, firstWindowTopBuried, secondWindowBodyBuried,
                 firstWindowSightlineBlocked, secondWindowSightlineBlocked;
             public bool passed, finalJumpVisible, landingVisible, collectionVisible;
@@ -63,18 +62,8 @@ namespace RadioArchipelago.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
                 throw new InvalidOperationException("The meadow overlap fixture requires stable Edit Mode.");
             var definition = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(IslandAbyssJobs.DefinitionPath);
-            var route = new IslandRoute(JsonUtility.FromJson<RouteDocument>(definition.RouteJson.text).points,
-                IslandElevationProfile.FromJson(definition.ElevationJson.text));
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
-            MapElement takeoff = null, landing = null;
-            foreach (var e in map.elements)
-            { if (e.kind == "FinishJump") takeoff=e; if (e.id==10) landing=e; }
-            if (takeoff==null) throw new InvalidOperationException("The real finishing jump is missing.");
-            // id10 is instantiated by BuildTrack from the native finish prefab;
-            // it is deliberately absent from the authored musical timeline.
-            float landingZ=landing!=null?landing.pos.z:takeoff.pos.z+takeoff.jumpDistance;
-            var path = new IslandGroundFinishPath(route, definition.StartDistance, definition.DistanceScale, definition.TileElevation,
-                takeoff.pos.z, landingZ, landingZ+29, IslandGroundFinishPath.MeadowExitYaw);
+            var path = IslandFinishPresentationChecks.ReadPath(definition, out var route, out _);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             var frame=path.LandingFrame;
             var report=new Report { checkedUtc=DateTime.UtcNow.ToString("O"),
                 definitionDependencyHash=AssetDatabase.GetAssetDependencyHash(IslandAbyssJobs.DefinitionPath).ToString(),
@@ -95,13 +84,13 @@ namespace RadioArchipelago.Editor
                 var glade=node.AddComponent<IslandFinishGlade>();
                 glade.Configure(frame.Position,frame.Tangent,path.GroundHeight,report.length,14,
                     Borrow(definition.Prefab,"Terrain"),Borrow(definition.Prefab,"Cliffs"),
-                    Borrow(definition.Prefab,"Grass"),Borrow(definition.Prefab,"Foliage"),71237);
+                    Borrow(definition.Prefab,"Grass"),Borrow(definition.Prefab,"Foliage"),71237,definition.FinishTheme,null,path);
                 report.constructedActive=node.activeInHierarchy;
                 foreach(var e in map.elements)
                 {
                     if(e.pos.z>=path.TakeoffChartZ || e.id==7 || e.id==8)continue;
-                    var f=route.Evaluate(definition.StartDistance+e.pos.z*definition.DistanceScale);
-                    float x=e.updateType==3?NativeRhythmRules.MoveCycleX(e.pos.x,0,e.msLeft!=0):e.pos.x;
+                    var f=path.Evaluate(definition.StartDistance+e.pos.z*definition.DistanceScale);
+                    float x=e.updateType==3?JumpPhysics.MoveCycleX(e.pos.x,0,e.msLeft!=0):e.pos.x;
                     var center=f.Position+f.Right*(x*definition.LateralScale)+Vector3.up*(e.pos.y+definition.TileElevation);
                     for(int rim=0;rim<9;rim++)
                     {
@@ -129,10 +118,10 @@ namespace RadioArchipelago.Editor
                 {
                     bool first=e.sourceIndex>=60&&e.sourceIndex<=68,second=e.sourceIndex>=146&&e.sourceIndex<=151;
                     if(!first&&!second)continue;
-                    var f=route.Evaluate(definition.StartDistance+e.pos.z*definition.DistanceScale);
+                    var f=path.Evaluate(definition.StartDistance+e.pos.z*definition.DistanceScale);
                     for(float ahead=.5f;ahead<=12.01f;ahead+=.5f)
                     {
-                        float x=e.updateType==3?NativeRhythmRules.MoveCycleX(e.pos.x,ahead,e.msLeft!=0):e.pos.x;
+                        float x=e.updateType==3?JumpPhysics.MoveCycleX(e.pos.x,ahead,e.msLeft!=0):e.pos.x;
                         var target=f.Position+f.Right*(x*definition.LateralScale)+Vector3.up*(e.pos.y+definition.TileElevation+.025f);
                         foreach(float lateral in new[]{-1.3f,0,1.3f})
                         {

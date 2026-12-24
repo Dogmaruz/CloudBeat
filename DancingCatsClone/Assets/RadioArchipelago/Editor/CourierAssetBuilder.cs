@@ -93,7 +93,7 @@ namespace RadioArchipelago.Editor
                     throw new InvalidDataException("Courier triangle budget or scale is invalid: " + entry.id + " triangles=" + triangles);
                 foreach (string dependency in AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(entry.prefab), true))
                     if (dependency.StartsWith("Assets/Recovered/", StringComparison.Ordinal)
-                        || dependency.StartsWith("Assets/Clone/", StringComparison.Ordinal)
+                        || dependency.StartsWith("Assets/CloudBeat/", StringComparison.Ordinal)
                         || dependency.StartsWith("Assets/Resources/", StringComparison.Ordinal))
                         throw new InvalidDataException("Courier depends on legacy game content: " + dependency);
                 silhouettes.Add(bounds.size);

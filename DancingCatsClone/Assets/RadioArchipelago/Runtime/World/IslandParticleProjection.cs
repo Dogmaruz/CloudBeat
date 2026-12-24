@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -17,11 +17,13 @@ namespace RadioArchipelago.World
     {
         private sealed class Source
         {
-            internal OriginalTile owner;
+            internal RhythmPad owner;
             internal ParticleSystem system;
             internal ParticleSystemRenderer renderer;
             internal ParticleSystemCullingMode originalCulling;
             internal bool musicalNotes;
+            internal bool reportedReward;
+            internal float? rewardZ;
             internal bool collectibleMarker;
             internal float finishLaneAnchor;
             internal Pool pool;
@@ -47,7 +49,7 @@ namespace RadioArchipelago.World
 
         private sealed class Trail
         {
-            internal OriginalTile owner;
+            internal RhythmPad owner;
             internal TrailRenderer source;
             internal LineRenderer view;
             internal Vector3[] points;
@@ -56,14 +58,13 @@ namespace RadioArchipelago.World
 
         private sealed class EffectMesh
         {
-            internal OriginalTile owner;
+            internal RhythmPad owner;
             internal Renderer source;
             internal SkinnedMeshRenderer skin;
             internal Mesh sourceMesh, baked, viewMesh;
             internal MeshRenderer view;
             internal MeshFilter filter;
             internal bool originalUpdateWhenOffscreen;
-            internal bool ivoryHoldBody;
             internal bool whiteHoldTracer;
             internal bool whiteHoldBand;
             internal bool collectibleMarker;
@@ -73,6 +74,7 @@ namespace RadioArchipelago.World
             internal Vector3[] normals, originalNormals;
             internal Vector4[] tangents, originalTangents;
             internal VertexSample[] samples;
+            internal InlayRow[] inlayRows;
             internal int[] triangles;
             internal float[] chartZ;
             internal List<Vector3> bakedVertices;
@@ -93,6 +95,11 @@ namespace RadioArchipelago.World
             internal Vector3 weights;
         }
 
+        private struct InlayRow
+        {
+            public float halfWidth, reach, fraction;
+        }
+
         private struct AnimationState
         {
             internal Animator animator;
@@ -104,12 +111,9 @@ namespace RadioArchipelago.World
         private readonly List<Trail> trails = new List<Trail>();
         private readonly List<EffectMesh> meshes = new List<EffectMesh>();
         private readonly List<AnimationState> animations = new List<AnimationState>();
-        private readonly Dictionary<Material, Material> holdMaterials = new Dictionary<Material, Material>();
         private readonly Dictionary<Material, Material> tracerMaterials = new Dictionary<Material, Material>();
         private readonly Dictionary<Material, bool> noteMaterials = new Dictionary<Material, bool>();
         public const float NoteParticleSizeMultiplier = 2f;
-        private static readonly Color HoldIvory = new Color(.48f, .80f, .79f, 1f);
-        private static readonly Color HoldRim = new Color(.08f, .075f, .065f, 1f);
         private static readonly int MainColorId = Shader.PropertyToID("MainColor"), ColorId = Shader.PropertyToID("_Color"), BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int FreColorId = Shader.PropertyToID("FreColor"), FresnelColorId = Shader.PropertyToID("_FresnelColor");
         private static readonly int HighlightColorId = Shader.PropertyToID("HLColor");
@@ -125,6 +129,7 @@ namespace RadioArchipelago.World
         private int budget = 512;
 
         public int DebugActiveParticleCount { get; private set; }
+        public int ProjectedRewardBursts { get; private set; }
         public int DebugActiveNoteParticleCount { get; private set; }
         public int MirroredCollectibleMarkerCount { get; private set; }
         public int DebugVisibleCollectibleMarkerCount { get; private set; }
@@ -142,8 +147,6 @@ namespace RadioArchipelago.World
         public int ProjectedEffectTriangleCount { get; private set; }
         public float MaxHoldTessellationChartEdge { get; private set; }
         public int ProjectionFrameCount { get; private set; }
-        public int IvoryHoldBodyCount { get; private set; }
-        public int MintHoldBodyCount => IvoryHoldBodyCount;
         public int WhiteHoldTracerCount { get; private set; }
         public float DebugMaxVisibleBandOpacity { get; private set; }
         public int DebugAdvancedHoldBandCount { get; private set; }
@@ -151,7 +154,7 @@ namespace RadioArchipelago.World
         /// <summary>Raw chart extent outside the full support's spine interval, before its rounded caps.</summary>
         public float DebugMaxHoldBandOutsideSupport { get; private set; }
         /// <summary>Actual retained visible band vertices, without copying a mesh or advancing its source.</summary>
-        public bool TryGetHoldBandReviewState(OriginalTile tile, out float minChartZ, out float maxChartZ, out int visibleViews)
+        public bool TryGetHoldBandReviewState(RhythmPad tile, out float minChartZ, out float maxChartZ, out int visibleViews)
         {
             minChartZ = float.PositiveInfinity; maxChartZ = float.NegativeInfinity; visibleViews = 0;
             for (int i = 0; i < meshes.Count; i++)
@@ -206,7 +209,7 @@ namespace RadioArchipelago.World
             }
         }
 
-        public void Bind(IReadOnlyList<OriginalTile> tiles)
+        public void Bind(IReadOnlyList<RhythmPad> tiles)
         {
             if (route == null || definition == null) throw new InvalidOperationException("Initialize the particle projection first.");
             ClearBindings();
@@ -240,8 +243,20 @@ namespace RadioArchipelago.World
                     if (!pools.TryGetValue(key, out pool)) { pool = new Pool { prototype = system }; pools.Add(key, pool); }
                     pool.sourceCount++;
                     bool collectible = IsCollectibleMarkerSystem(system, owner);
+                    // A finish has one logical owner but twenty rows of stars.
+                    // Give each emitter its own chart window and place it at
+                    // the centre of its winged star, above the meadow.
+                    float? rewardZ = null;
+                    if (owner != null && owner.element?.id == 10 && definition.FinishCurrencyPrefab &&
+                        stage != null && stage.GroundFinishPath != null)
+                    {
+                        Vector3 anchor=system.transform.position;
+                        anchor.y=IslandGroundFinishPath.SparkGroundClearance-definition.FinishCurrencyPrefab.LocalVisualBounds.min.y;
+                        system.transform.position=anchor;
+                        rewardZ=anchor.z;
+                    }
                     sources.Add(new Source { owner = owner, system = system, renderer = renderer, pool = pool,
-                        originalCulling = main.cullingMode, musicalNotes = UsesMusicalNoteTexture(renderer.sharedMaterial), collectibleMarker = collectible,
+                        rewardZ = rewardZ, originalCulling = main.cullingMode, musicalNotes = UsesMusicalNoteTexture(renderer.sharedMaterial), collectibleMarker = collectible,
                         finishLaneAnchor = FinishLaneAnchor(system.transform, owner) });
                     if (collectible) MirroredCollectibleMarkerCount++;
                     // Camera-hidden original systems must not stop authoritative
@@ -305,7 +320,7 @@ namespace RadioArchipelago.World
             for (int i = 0; i < sources.Count; i++)
             {
                 var source = sources[i];
-                bool visible = budget > 0 && source.system != null && source.renderer != null && source.system.gameObject.activeInHierarchy && source.renderer.enabled && InChartWindow(source.owner);
+                bool visible = budget > 0 && source.system != null && source.renderer != null && source.system.gameObject.activeInHierarchy && source.renderer.enabled && InChartWindow(source.owner, source.rewardZ);
                 if (!visible || source.system.particleCount == 0) { ReturnMirror(source); continue; }
                 if (source.mirror == null) source.mirror = Acquire(source.pool);
                 var mirror = source.mirror;
@@ -356,6 +371,11 @@ namespace RadioArchipelago.World
                 mirror.renderer.sharedMaterial = source.renderer.sharedMaterial;
                 source.renderer.GetPropertyBlock(mirror.properties); mirror.renderer.SetPropertyBlock(mirror.properties);
                 DebugActiveParticleCount += count;
+                if (source.rewardZ.HasValue && count>0 && !source.reportedReward)
+                {
+                    source.reportedReward = true;
+                    ProjectedRewardBursts++;
+                }
                 if (source.musicalNotes) DebugActiveNoteParticleCount += count;
                 if (source.collectibleMarker && count > 0) DebugVisibleCollectibleMarkerCount++;
             }
@@ -427,7 +447,7 @@ namespace RadioArchipelago.World
             source.mirror.system.Clear(false); source.mirror.renderer.enabled = false; source.mirror.busy = false; source.mirror = null;
         }
 
-        private Trail CreateTrail(TrailRenderer source, OriginalTile owner)
+        private Trail CreateTrail(TrailRenderer source, RhythmPad owner)
         {
             var node = new GameObject("Projected native trail " + source.name); node.layer = 0; node.transform.SetParent(transform, false);
             var line = node.AddComponent<LineRenderer>(); line.useWorldSpace = true; line.loop = false;
@@ -462,12 +482,12 @@ namespace RadioArchipelago.World
             for (var current = node; current != null && current != tile; current = current.parent)
             {
                 string name = current.name.ToLowerInvariant();
-                if (name.Contains("effect") || name.Contains("hold_light") || name.Contains("trail") || name.Contains("note") || name.Contains("lizi")) return true;
+                if (name.Contains("effect") || name.Contains("hold_light") || name.Contains("trail") || name.Contains("note")) return true;
             }
             return false;
         }
 
-        private EffectMesh CreateEffectMesh(Renderer source, OriginalTile owner)
+        private EffectMesh CreateEffectMesh(Renderer source, RhythmPad owner)
         {
             // The ceramic body and radio tracer replace these two view copies.
             // Keep the authoritative native sources and all other hit effects.
@@ -491,7 +511,6 @@ namespace RadioArchipelago.World
             var template = baked != null ? baked : readable;
             var effect = new EffectMesh { owner = owner, source = source, skin = skin, sourceMesh = shared,
                 finishLaneAnchor = FinishLaneAnchor(source.transform, owner),
-                ivoryHoldBody = owner.element != null && (owner.element.id == 2 || owner.element.id == 3) && string.Equals(source.name.Trim(), "Hold", StringComparison.Ordinal),
                 whiteHoldTracer = owner.element != null && (owner.element.id == 2 || owner.element.id == 3) && (string.Equals(source.name.Trim(), "Hold_Line", StringComparison.Ordinal) || string.Equals(source.name.Trim(), "Hold_Light", StringComparison.Ordinal)),
                 whiteHoldBand = string.Equals(source.name.Trim(), "Hold_Light", StringComparison.Ordinal),
                 collectibleMarker = owner.element != null &&
@@ -513,8 +532,7 @@ namespace RadioArchipelago.World
             }
             var viewFilter = node.AddComponent<MeshFilter>(); viewFilter.sharedMesh = mesh;
             var renderer = node.AddComponent<MeshRenderer>(); renderer.sharedMaterials = source.sharedMaterials;
-            if (effect.ivoryHoldBody) { renderer.sharedMaterial = IvoryMaterial(source.sharedMaterial); IvoryHoldBodyCount++; }
-            else if (effect.whiteHoldTracer) { renderer.sharedMaterial = WhiteTracerMaterial(source.sharedMaterial); WhiteHoldTracerCount++; }
+            if (effect.whiteHoldTracer) { renderer.sharedMaterial = WhiteTracerMaterial(source.sharedMaterial); WhiteHoldTracerCount++; }
             renderer.shadowCastingMode = source.shadowCastingMode; renderer.receiveShadows = source.receiveShadows;
             renderer.sortingLayerID = source.sortingLayerID; renderer.sortingOrder = source.sortingOrder;
             effect.viewMesh = mesh; effect.view = renderer; effect.filter = viewFilter;
@@ -561,23 +579,29 @@ namespace RadioArchipelago.World
                             MaxHoldTessellationChartEdge = Mathf.Max(Mathf.Max(MaxHoldTessellationChartEdge, Mathf.Abs(a - b)), Mathf.Max(Mathf.Abs(b - c), Mathf.Abs(c - a)));
                         }
                     effect.viewMesh.vertices = effect.vertices; effect.viewMesh.RecalculateBounds();
-                    if (effect.normals != null) effect.viewMesh.normals = effect.normals; else effect.viewMesh.RecalculateNormals();
+                    if (effect.normals != null) effect.viewMesh.normals = effect.normals;
+                    else if (effect.inlayRows == null) effect.viewMesh.RecalculateNormals();
                     if (effect.tangents != null) effect.viewMesh.tangents = effect.tangents;
                     RememberGeometry(effect, offset, scale, pivot);
                 }
                 if (definition.UnifiedHoldTiles && effect.whiteHoldBand && effect.owner.consumed && stage != null &&
-                    stage.TryGetHoldDrawRange(effect.owner, out float bandStart, out float bandEnd))
+                    stage.TryGetHoldSupportRange(effect.owner, out float bandStart, out float bandEnd, out float radius))
                 {
                     DebugAdvancedHoldBandCount++;
+                    if (effect.inlayRows != null)
+                    {
+                        float cap = radius / definition.DistanceScale;
+                        bandStart -= cap;
+                        bandEnd += cap;
+                    }
                     for (int p = 0; p < effect.chartZ.Length; p++)
                         DebugMaxHoldBandOutsideSupport = Mathf.Max(DebugMaxHoldBandOutsideSupport,
                             Mathf.Max(bandStart - effect.chartZ[p], effect.chartZ[p] - bandEnd));
                 }
-                var material = effect.ivoryHoldBody ? IvoryMaterial(source.sharedMaterial) : effect.whiteHoldTracer ? WhiteTracerMaterial(source.sharedMaterial) : source.sharedMaterial;
+                var material = effect.whiteHoldTracer ? WhiteTracerMaterial(source.sharedMaterial) : source.sharedMaterial;
                 if (effect.view.sharedMaterial != material) effect.view.sharedMaterial = material;
                 source.GetPropertyBlock(effect.properties);
-                if (effect.ivoryHoldBody) SetIvoryOverrides(effect.properties);
-                else if (effect.whiteHoldTracer)
+                if (effect.whiteHoldTracer)
                 {
                     float alpha = SetWhiteTracerOverrides(effect.properties, source.sharedMaterial, effect.tracerOpacity);
                     if (effect.whiteHoldBand) DebugMaxVisibleBandOpacity = Mathf.Max(DebugMaxVisibleBandOpacity, alpha);
@@ -625,6 +649,11 @@ namespace RadioArchipelago.World
 
         private void ProjectEffectGeometry(EffectMesh effect, float offset, float scale, Vector3 pivot, bool validate)
         {
+            if (effect.inlayRows != null)
+            {
+                ProjectInlay(effect, offset, scale, pivot, validate);
+                return;
+            }
             var source = effect.source;
             var normalMatrix = source.transform.localToWorldMatrix.inverse.transpose;
             for (int p = 0; p < effect.vertices.Length; p++)
@@ -635,8 +664,7 @@ namespace RadioArchipelago.World
                 Vector3 c = effect.skin != null ? effect.bakedVertices[sample.c] : effect.originalVertices[sample.c];
                 Vector3 local = a * sample.weights.x + b * sample.weights.y + c * sample.weights.z;
                 Vector3 logical = source.transform.TransformPoint(local);
-                // Keep the native Follow-bone animation: its translucent band
-                // grows from the entry to the courier on a full-length support.
+                // The inlay expands from the entry towards the courier.
                 var frame = EvaluateFrame(logical.z);
                 bool wideFinish = effect.owner != null && effect.owner.element != null && effect.owner.element.id == 10 &&
                     (stage == null || stage.GroundFinishPath == null);
@@ -680,19 +708,19 @@ namespace RadioArchipelago.World
             throw new InvalidOperationException("Cached native FX " + channel + " differs from reference deformation: " + effect.source.name + " vertex " + vertex);
         }
 
-        private Mesh ReadableMesh(Mesh original, OriginalTile owner)
+        private Mesh ReadableMesh(Mesh original, RhythmPad owner)
         {
             if (original.isReadable) return original;
-            var from = definition.FxSourceMeshes; var to = definition.FxReadableMeshes;
-            if (from != null && to != null)
-                for (int i = 0; i < Mathf.Min(from.Length, to.Length); i++)
-                    if (from[i] == original && to[i] != null && to[i].isReadable)
-                    { ReadableReplacementMeshCount++; return to[i]; }
-            throw new InvalidOperationException("The island needs a readable pilot FX mesh copy for '" + original.name + "' on " + owner.name + ". Populate IslandStageDefinition.FxSourceMeshes/FxReadableMeshes; original assets must remain unchanged.");
+            throw new InvalidOperationException("Pad projection requires a readable mesh on "+owner.name+": "+original.name);
         }
 
         private Mesh BuildProjectedMesh(EffectMesh effect, Mesh template)
         {
+            if (effect.whiteHoldBand && effect.skin == null && definition.UnifiedHoldTiles &&
+                effect.source.sharedMaterial && effect.source.sharedMaterial.HasProperty("_SoftEdge") &&
+                effect.source.sharedMaterial.GetFloat("_SoftEdge") > .5f)
+                return BuildInlay(effect, template.bounds.extents.x);
+
             var native = template.vertices;
             var samples = new List<VertexSample>();
             var indices = new List<int>[template.subMeshCount];
@@ -750,20 +778,106 @@ namespace RadioArchipelago.World
             return mesh;
         }
 
+        // Only the spine grows. The two semicircles keep their world radius
+        // even at the first contact, when together they form a full disc.
+        private Mesh BuildInlay(EffectMesh effect, float radius)
+        {
+            if (stage != null && stage.TryGetHoldSupportRange(effect.owner, out _, out _, out float support))
+                radius = Mathf.Min(radius, support * .82f); // stay inside the .88 glazed lip
+            float span = Mathf.Max(.05f, OwnerEnd(effect.owner) - effect.owner.initialZ);
+            float distanceScale = Mathf.Max(.01f, definition.DistanceScale);
+            int steps = Mathf.Max(2, Mathf.CeilToInt(span * distanceScale / .35f), Mathf.CeilToInt(span / .5f));
+            int capSteps = Mathf.Max(8, Mathf.CeilToInt(Mathf.PI * radius / distanceScale));
+            int rows = steps + 1 + capSteps * 2;
+            effect.inlayRows = new InlayRow[rows];
+            effect.vertices = new Vector3[2 * rows];
+            effect.chartZ = new float[2 * rows];
+            effect.triangles = new int[(rows - 1) * 6];
+            var uv = new Vector2[2 * rows];
+            for (int i = 0; i < rows; ++i)
+            {
+                int along = Mathf.Clamp(i - capSteps, 0, steps);
+                float angle = (i - capSteps - along) * (Mathf.PI * .5f / capSteps);
+                float side = Mathf.Max(0, Mathf.Cos(angle)), reach = Mathf.Sin(angle);
+                effect.inlayRows[i] = new InlayRow {
+                    halfWidth = side * radius, reach = reach * radius, fraction = (float)along / steps
+                };
+                int v = 2 * i;
+                uv[v] = new Vector2(.5f - .5f * side, .5f + .5f * reach);
+                uv[v + 1] = new Vector2(.5f + .5f * side, .5f + .5f * reach);
+                if (i == 0) continue;
+                int t = (i - 1) * 6;
+                effect.triangles[t] = v - 2; effect.triangles[t + 1] = v; effect.triangles[t + 2] = v + 1;
+                effect.triangles[t + 3] = v - 2; effect.triangles[t + 4] = v + 1; effect.triangles[t + 5] = v - 1;
+            }
+            ProjectedEffectVertexCount += effect.vertices.Length;
+            ProjectedEffectTriangleCount += effect.triangles.Length / 3;
+            var mesh = new Mesh { name = "Cloud Beat rounded inlay" };
+            mesh.MarkDynamic();
+            mesh.vertices = effect.vertices;
+            mesh.uv = uv;
+            mesh.SetTriangles(effect.triangles, 0, false);
+            return mesh;
+        }
+
+        private void ProjectInlay(EffectMesh effect, float offset, float scale, Vector3 pivot, bool validate)
+        {
+            var source = effect.source.transform;
+            float start = effect.owner.initialZ;
+            float length = Mathf.Max(.05f, OwnerEnd(effect.owner) - start);
+            float progress = Mathf.Clamp(source.lossyScale.z, 0, length);
+            float distanceScale = Mathf.Max(.01f, definition.DistanceScale);
+            float startY = EvaluateFrame(start).Position.y;
+            float endY = EvaluateFrame(start + length).Position.y;
+            float grade = (endY - startY) / (length * distanceScale);
+            float alongScale = 1f / Mathf.Sqrt(1f + grade * grade);
+            float height = source.position.y + definition.TileElevation;
+            float lane = effect.owner.CenterX * definition.LateralScale;
+            for (int i = 0; i < effect.inlayRows.Length; ++i)
+            {
+                var row = effect.inlayRows[i];
+                float travelled = progress * row.fraction;
+                float z = start + travelled;
+                // Follow the same curved centreline and single vertical grade
+                // as IslandHoldSurface. Each cap lies in its local tangent plane.
+                var frame = route.Evaluate(definition.StartDistance + z * distanceScale);
+                var center = frame.Position + frame.Right * lane;
+                center.y = Mathf.LerpUnclamped(startY, endY, travelled / length) + height;
+                float reach = row.reach * alongScale;
+                center += (frame.Tangent + Vector3.up * grade) * reach;
+                var half = frame.Right * row.halfWidth;
+                var left = ApplyVisualState(center - half, offset, scale, pivot);
+                var right = ApplyVisualState(center + half, offset, scale, pivot);
+                float chartZ = z + reach / distanceScale;
+                int v = 2 * i;
+                if (validate)
+                {
+                    RequireGeometryParity(effect, left.Equals(effect.vertices[v]) && right.Equals(effect.vertices[v + 1]) &&
+                        chartZ.Equals(effect.chartZ[v]) && chartZ.Equals(effect.chartZ[v + 1]), "inlay", v);
+                }
+                else
+                {
+                    effect.vertices[v] = left; effect.vertices[v + 1] = right;
+                    effect.chartZ[v] = effect.chartZ[v + 1] = chartZ;
+                }
+            }
+        }
+
         private static int GridRow(int row, int n) => row * (n + 1) - row * (row - 1) / 2;
-        private static OriginalTile NativeOwner(Transform child, OriginalTile fallback) => child.GetComponentInParent<OriginalTile>() ?? fallback;
-        private static bool IsNativeBody(OriginalTile owner) => owner != null && owner.element != null && (owner.element.id == 2 || owner.element.id == 3 || owner.element.id == 5 || owner.element.id == 9);
-        private static float OwnerEnd(OriginalTile owner) => owner.element != null && (owner.element.id == 2 || owner.element.id == 3 || owner.element.id == 4)
+        private static RhythmPad NativeOwner(Transform child, RhythmPad fallback) => child.GetComponentInParent<RhythmPad>() ?? fallback;
+        private static bool IsNativeBody(RhythmPad owner) => owner != null && owner.element != null && (owner.element.id == 2 || owner.element.id == 3 || owner.element.id == 5 || owner.element.id == 9);
+        private static float OwnerEnd(RhythmPad owner) => owner.element != null && (owner.element.id == 2 || owner.element.id == 3 || owner.element.id == 4)
             ? Mathf.Max(owner.initialZ, owner.segment != null ? owner.segment.endZ : owner.initialZ + owner.element.mfendPos) : owner.initialZ;
 
-        private bool InChartWindow(OriginalTile owner)
+        private bool InChartWindow(RhythmPad owner, float? pickup = null)
         {
             if (owner == null || owner.owner == null || owner.owner.Actor == null) return false;
             float z = owner.owner.Actor.position.z, scale = Mathf.Max(.01f, definition.DistanceScale);
-            return OwnerEnd(owner) >= z - definition.VisibleBehind / scale && owner.initialZ <= z + definition.VisibleAhead / scale;
+            return (pickup ?? OwnerEnd(owner)) >= z - definition.VisibleBehind / scale &&
+                (pickup ?? owner.initialZ) <= z + definition.VisibleAhead / scale;
         }
 
-        private bool VisualState(OriginalTile owner, out float offset, out float scale, out Vector3 pivot)
+        private bool VisualState(RhythmPad owner, out float offset, out float scale, out Vector3 pivot)
         {
             offset = 0; scale = 1; pivot = Vector3.zero;
             if (!InChartWindow(owner)) return false;
@@ -779,35 +893,12 @@ namespace RadioArchipelago.World
         private static Vector3 ApplyVisualState(Vector3 point, float offset, float scale, Vector3 pivot)
         { point.x = pivot.x + (point.x - pivot.x) * scale; point.z = pivot.z + (point.z - pivot.z) * scale; point.y += offset; return point; }
 
-        private Material IvoryMaterial(Material original)
-        {
-            if (original == null) return null;
-            Material copy;
-            if (holdMaterials.TryGetValue(original, out copy)) return copy;
-            var ivoryShader = definition.HoldBodyShader;
-            if (ivoryShader == null) throw new InvalidOperationException("The island definition must reference the Hold body shader for Player builds.");
-            copy = new Material(original) { name = original.name + " (island mint Hold body)", shader = ivoryShader };
-            // The pilot shader neutralizes baked blue hue while retaining the
-            // original atlas brightness, bevel shading, textures and UVs.
-            SetColor(copy, MainColorId, HoldIvory); SetColor(copy, ColorId, HoldIvory); SetColor(copy, BaseColorId, HoldIvory);
-            SetColor(copy, FreColorId, HoldRim); SetColor(copy, FresnelColorId, HoldRim);
-            holdMaterials.Add(original, copy); return copy;
-        }
-
-        private static void SetIvoryOverrides(MaterialPropertyBlock properties)
-        {
-            properties.SetColor(MainColorId, HoldIvory); properties.SetColor(ColorId, HoldIvory); properties.SetColor(BaseColorId, HoldIvory);
-            properties.SetColor(FreColorId, HoldRim); properties.SetColor(FresnelColorId, HoldRim);
-        }
-
         private Material WhiteTracerMaterial(Material original)
         {
             if (original == null) return null;
             Material copy;
             if (tracerMaterials.TryGetValue(original, out copy)) return copy;
-            // Native Hold_Light is opaque Ecolor; changing color alpha cannot
-            // make it transparent. Reuse the native alpha-blended line shader
-            // on view-only copies, leaving the original material untouched.
+            // The projected inlay inherits the feather width of its source.
             if (definition.HoldTracerShader == null) throw new InvalidOperationException("The island definition must reference the transparent Hold tracer shader.");
             copy = new Material(original) { name = original.name + " (island translucent white native tracer)", shader = definition.HoldTracerShader };
             copy.renderQueue = Mathf.Max(3001, original.renderQueue);
@@ -840,13 +931,13 @@ namespace RadioArchipelago.World
             foreach (string property in material.GetTexturePropertyNames())
             {
                 var texture = material.GetTexture(property);
-                if (texture != null && string.Equals(texture.name, "Lizi_Yinfu", StringComparison.Ordinal))
+                if (texture != null && string.Equals(texture.name, "CloudBeatNotes", StringComparison.Ordinal))
                 { musicalNotes = true; break; }
             }
             noteMaterials.Add(material, musicalNotes); return musicalNotes;
         }
 
-        private static bool IsCollectibleMarkerSystem(ParticleSystem system, OriginalTile owner)
+        private static bool IsCollectibleMarkerSystem(ParticleSystem system, RhythmPad owner)
         {
             if (owner == null || owner.element == null || owner.element.id != 5) return false;
             var main = system.main;
@@ -856,7 +947,7 @@ namespace RadioArchipelago.World
             return false;
         }
 
-        private static bool IsHoldCrossFlash(ParticleSystem system, ParticleSystemRenderer renderer, OriginalTile owner)
+        private static bool IsHoldCrossFlash(ParticleSystem system, ParticleSystemRenderer renderer, RhythmPad owner)
         {
             if (owner == null || owner.element == null || renderer.renderMode != ParticleSystemRenderMode.Mesh ||
                 (owner.element.id != 2 && owner.element.id != 3 && owner.element.id != 9) ||
@@ -879,7 +970,7 @@ namespace RadioArchipelago.World
             effect.owner != null && effect.owner.element.id == 10 ? effect.finishLaneAnchor :
             effect.owner != null ? effect.owner.CenterX : effect.source.transform.position.x;
 
-        private static float FinishLaneAnchor(Transform source, OriginalTile owner)
+        private static float FinishLaneAnchor(Transform source, RhythmPad owner)
         {
             if (owner == null || owner.element == null || owner.element.id != 10) return 0;
             for (var current = source; current != null && current != owner.transform; current = current.parent)
@@ -893,18 +984,18 @@ namespace RadioArchipelago.World
             for (int i = 0; i < sources.Count; i++)
                 if (sources[i].system != null) { var main = sources[i].system.main; main.cullingMode = sources[i].originalCulling; }
             sources.Clear();
+            ProjectedRewardBursts=0;
             foreach (var pool in pools.Values) for (int i = 0; i < pool.mirrors.Count; i++) Release(pool.mirrors[i].system.gameObject);
             pools.Clear();
             for (int i = 0; i < trails.Count; i++) Release(trails[i].view.gameObject); trails.Clear();
             for (int i = 0; i < meshes.Count; i++) { if (meshes[i].skin != null) meshes[i].skin.updateWhenOffscreen = meshes[i].originalUpdateWhenOffscreen; Release(meshes[i].view.gameObject); Release(meshes[i].viewMesh); Release(meshes[i].baked); } meshes.Clear();
             for (int i = 0; i < animations.Count; i++) if (animations[i].animator != null) animations[i].animator.cullingMode = animations[i].culling; animations.Clear();
-            foreach (var material in holdMaterials.Values) Release(material); holdMaterials.Clear();
             foreach (var material in tracerMaterials.Values) Release(material); tracerMaterials.Clear();
             noteMaterials.Clear(); DebugActiveNoteParticleCount = 0;
             MirroredCollectibleMarkerCount = DebugVisibleCollectibleMarkerCount = 0;
             SuppressedHoldFlashSystemCount = 0;
             DebugActiveParticleCount = UnsupportedParticleTrailSystemCount = PoolGrowthCount = ReadableReplacementMeshCount = DebugVisibleEffectMeshCount = DebugVisibleEffectVertexCount = 0;
-            ProjectedEffectVertexCount = ProjectedEffectTriangleCount = ProjectionFrameCount = IvoryHoldBodyCount = 0; MaxHoldTessellationChartEdge = 0;
+            ProjectedEffectVertexCount = ProjectedEffectTriangleCount = ProjectionFrameCount = 0; MaxHoldTessellationChartEdge = 0;
             WhiteHoldTracerCount = CpuSamples = 0; LastCpuMilliseconds = PeakCpuMilliseconds = 0; totalCpuMilliseconds = 0;
             LastParticleCpuMilliseconds = PeakParticleCpuMilliseconds = LastTrailCpuMilliseconds = PeakTrailCpuMilliseconds = LastMeshCpuMilliseconds = PeakMeshCpuMilliseconds = 0;
             totalParticleCpuMilliseconds = totalTrailCpuMilliseconds = totalMeshCpuMilliseconds = 0;

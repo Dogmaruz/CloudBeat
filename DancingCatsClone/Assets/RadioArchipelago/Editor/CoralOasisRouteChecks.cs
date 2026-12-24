@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -111,12 +111,12 @@ namespace RadioArchipelago.Editor
             Require(report.seamPositionError < .005f && report.seamHeadingError < .05f && report.seamGradeError < .01f,
                 "Repeating the route must not introduce a position, direction or height-grade seam.");
             CheckPlanarSeparation(document.points, report);
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             CheckOpeningAndFinish(map, definition, route, report);
             report.camera = IslandCloseCameraChecks.CheckMath(route, definition.CameraFieldOfView,
                 definition.CameraBackDistance, definition.CameraHeight, definition.CameraLookAhead,
                 definition.CameraFocusHeight, definition.CameraHeadingLead, definition.CameraSmoothing,
-                definition.LateralScale, definition.CameraLateralFollow, NativeRhythmRules.HorizontalLimit);
+                definition.LateralScale, definition.CameraLateralFollow, JumpPhysics.HorizontalLimit);
             Require(report.camera.pass, "The current fixed camera envelope does not fit the new route: " +
                 "required FOV=" + report.camera.requiredFixedFieldOfView + ", actual=" + definition.CameraFieldOfView);
             report.passed = true;
@@ -126,10 +126,10 @@ namespace RadioArchipelago.Editor
                 report.finalMaximumHeight + "m, minimum bend radius " + report.estimatedMinimumBendRadius + "m; closed winding course, native finale and fixed camera verified.");
         }
 
-        private static void CheckOpeningAndFinish(MapTimeline map, IslandStageDefinition definition, IslandRoute route, Report report)
+        private static void CheckOpeningAndFinish(Beatmap map, IslandStageDefinition definition, IslandRoute route, Report report)
         {
             Require(map?.elements != null && map.id == definition.SongId, "The derived song map and island definition disagree.");
-            int opening = 0; MapElement finish = null;
+            int opening = 0; PadNote finish = null;
             foreach (var element in map.elements)
             {
                 if (element.kind == "FinishJump") finish = element;

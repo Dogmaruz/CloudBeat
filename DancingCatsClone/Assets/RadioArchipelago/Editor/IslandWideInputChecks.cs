@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -49,10 +49,10 @@ namespace RadioArchipelago.Editor
                 report.holdSupportWidth = fixture.CheckWorldBoundary(report);
 
                 fixture.Actor.position = fixture.Tile.transform.position + Vector3.right * .6f;
-                fixture.SetGameProperty("Phase", ClonePhase.Playing);
+                fixture.SetGameProperty("Phase", RunPhase.Playing);
                 Require(fixture.Tile.ContainsSphere(fixture.Actor.position, .25f), "The trigger bypass fixture is not inside the original broad collider.");
                 Require(!fixture.Contains(fixture.Actor.position, .25f), "The trigger bypass fixture unexpectedly lies inside the widened contact width.");
-                fixture.Game.TouchTile(fixture.Tile);
+                fixture.Game.HitPad(fixture.Tile);
                 report.triggerCannotBypassWidth = !fixture.Tile.consumed && fixture.Game.Support == null;
                 Require(report.triggerCannotBypassWidth, "A direct trigger callback bypassed the widened landing width.");
 
@@ -60,9 +60,9 @@ namespace RadioArchipelago.Editor
                 report.finishWidthUnchanged = fixture.CompareLegacy(report);
                 fixture.Tile.element.id = 0;
                 fixture.Actor.position = fixture.Tile.transform.position + Vector3.right * .2f;
-                float error = fixture.LandingError();
-                report.perfectUsesWorldError = !NativeRhythmRules.IsPerfect(error, false, false) &&
-                    NativeRhythmRules.IsPerfect(.2f, false, false);
+                float error = fixture.LandingOffset();
+                report.perfectUsesWorldError = !JumpPhysics.IsPerfect(error, false, false) &&
+                    JumpPhysics.IsPerfect(.2f, false, false);
                 Require(report.perfectUsesWorldError, "The widened island grants Perfect for an enlarged world-space error.");
 
                 fixture.SetGameProperty("Selected", new SongRecord { id = "a different song" });
@@ -82,35 +82,37 @@ namespace RadioArchipelago.Editor
 
         private static bool CheckDesktopEdgeReversal()
         {
-            MethodInfo clamp = typeof(OriginalPlayController).GetMethod("ClampIslandPointerTarget", BindingFlags.Static | BindingFlags.NonPublic);
+            MethodInfo clamp = typeof(IslandRun).GetMethod("ClampIslandPointerTarget", BindingFlags.Static | BindingFlags.NonPublic);
             Require(clamp != null, "The widened desktop edge policy is unavailable.");
             float origin = 500, dragOrigin = 0;
-            float native = NativeRhythmRules.DragTargetX(900, 1000, false, ref origin, ref dragOrigin);
-            Require(native > NativeRhythmRules.HorizontalLimit, "Legacy desktop drag semantics unexpectedly changed.");
+            float native = JumpPhysics.DragTargetX(900, 1000, false, ref origin, ref dragOrigin);
+            Require(native > JumpPhysics.HorizontalLimit, "Legacy desktop drag semantics unexpectedly changed.");
             object[] args = { native, 900f, origin, dragOrigin };
             Near((float)clamp.Invoke(null, args), 1.5f, "The expanded desktop target passes its positive edge.");
             origin = (float)args[2]; dragOrigin = (float)args[3];
             Near(origin, 900, "Desktop overshoot was retained in the pointer origin.");
             Near(dragOrigin, 1.5f, "Desktop overshoot did not rebase the drag origin to the lane edge.");
-            float reversed = NativeRhythmRules.DragTargetX(890, 1000, false, ref origin, ref dragOrigin);
+            float reversed = JumpPhysics.DragTargetX(890, 1000, false, ref origin, ref dragOrigin);
             Require(reversed < 1.5f && reversed > 1.4f, "Reversing ten pixels after overshoot still has a dead zone.");
 
             args = new object[] { -2.5f, 40f, 300f, .8f };
             Near((float)clamp.Invoke(null, args), -1.5f, "The expanded desktop target passes its negative edge.");
             Near((float)args[2], 40, "Negative-edge pointer overshoot was retained.");
             Near((float)args[3], -1.5f, "Negative-edge drag origin was not rebased.");
-            float touchOrigin = 500, touchDragOrigin = 0;
-            Near(NativeRhythmRules.DragTargetX(740, 1000, true, ref touchOrigin, ref touchDragOrigin), 1.5f,
-                "Existing touch full-span calibration changed.");
+            float touchOrigin = 500, touchDragOrigin = -JumpPhysics.HorizontalLimit;
+            Near(JumpPhysics.DragTargetX(575, 1000, true, ref touchOrigin, ref touchDragOrigin), -.5f,
+                "Touch drag is not proportional before reaching the edge.");
+            Near(JumpPhysics.DragTargetX(725, 1000, true, ref touchOrigin, ref touchDragOrigin), 1.5f,
+                "Touch full-span calibration changed.");
             return true;
         }
 
         private sealed class Fixture : IDisposable
         {
             internal readonly GameObject Root, ActorObject, TileObject;
-            internal readonly OriginalPlayController Game;
+            internal readonly IslandRun Game;
             internal readonly IslandStageDefinition Definition;
-            internal readonly OriginalTile Tile;
+            internal readonly RhythmPad Tile;
             internal readonly BoxCollider Box;
             internal Transform Actor => ActorObject.transform;
             private readonly MethodInfo contains, landingError;
@@ -118,7 +120,7 @@ namespace RadioArchipelago.Editor
             internal Fixture()
             {
                 Root = new GameObject("Isolated widened input check") { hideFlags = HideFlags.HideAndDontSave };
-                Game = Root.AddComponent<OriginalPlayController>();
+                Game = Root.AddComponent<IslandRun>();
                 var stage = Root.AddComponent<IslandStagePresentation>();
                 Definition = ScriptableObject.CreateInstance<IslandStageDefinition>();
                 Definition.SongId = "isolated-wide-input";
@@ -132,18 +134,18 @@ namespace RadioArchipelago.Editor
                 TileObject.transform.SetParent(Root.transform);
                 Box = TileObject.AddComponent<BoxCollider>();
                 Box.size = new Vector3(1, .2f, 1);
-                Tile = TileObject.AddComponent<OriginalTile>();
-                Tile.Initialize(Game, new MapElement { id = 0, sourceIndex = 5, pos = Vector3.zero });
-                contains = typeof(OriginalPlayController).GetMethod("ContainsTileContact", Private);
-                landingError = typeof(OriginalPlayController).GetMethod("LandingError", Private);
+                Tile = TileObject.AddComponent<RhythmPad>();
+                Tile.Initialize(Game, new PadNote { id = 0, sourceIndex = 5, pos = Vector3.zero });
+                contains = typeof(IslandRun).GetMethod("TouchesPad", Private);
+                landingError = typeof(IslandRun).GetMethod("LandingOffset", Private);
                 Require(contains != null && landingError != null, "The widened contact policy is unavailable.");
                 Physics.SyncTransforms();
             }
 
             internal void SetGameProperty(string property, object value) =>
-                typeof(OriginalPlayController).GetProperty(property).SetValue(Game, value);
+                typeof(IslandRun).GetProperty(property).SetValue(Game, value);
             internal bool Contains(Vector3 center, float radius) => (bool)contains.Invoke(Game, new object[] { Tile, center, radius });
-            internal float LandingError() => (float)landingError.Invoke(Game, new object[] { Tile });
+            internal float LandingOffset() => (float)landingError.Invoke(Game, new object[] { Tile });
 
             internal bool CheckWorldBoundary(Report report)
             {

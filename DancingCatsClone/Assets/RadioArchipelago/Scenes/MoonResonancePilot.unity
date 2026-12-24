@@ -149,7 +149,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 17858a5e31d0b064bbe4f305e18f7e65, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DancingCats.Clone.OriginalPlayController
+  m_EditorClassIdentifier: Assembly-CSharp::CloudBeat.Game.IslandRun
   islandStage: {fileID: 1670632152}
   Assets: {fileID: 11400000, guid: 39964e825fb6b314799f76e3bbc2a953, type: 2}
 --- !u!4 &328620665
@@ -285,7 +285,7 @@ MonoBehaviour:
   priority: 0
   blendDistance: 0
   weight: 1
-  sharedProfile: {fileID: 11400000, guid: 55615cc65fb575c408e65892af4b6677, type: 2}
+  sharedProfile: {fileID: 0}
 --- !u!4 &442091013
 Transform:
   m_ObjectHideFlags: 0

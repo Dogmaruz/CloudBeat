@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -20,7 +20,7 @@ namespace RadioArchipelago.Editor
         [MenuItem("Radio Archipelago/Island pilot/Check camera safe framing")]
         public static void RunChecks()
         {
-            var definition = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(IslandPilotJobs.DefinitionPath);
+            var definition = AssetDatabase.LoadAssetAtPath<IslandStageDefinition>(IslandAbyssJobs.DefinitionPath);
             var route = new IslandRoute(JsonUtility.FromJson<RouteDocument>(definition.RouteJson.text).points);
             var node = new GameObject("Camera framing checks") { hideFlags = HideFlags.HideAndDontSave };
             var camera = node.AddComponent<Camera>(); camera.enabled = false;

@@ -30,7 +30,8 @@ namespace RadioArchipelago.World
         public Vector3 LocalGlyphCenter => vertices[glyphAnchorIndex];
 
         public IslandRadioHoldTracer(IslandRoute route, IslandStageDefinition definition,
-            float start, float end, float lane, float chartY, Vector3 fixedPivot, float halfWidth = .65f)
+            float start, float end, float lane, float chartY, Vector3 fixedPivot, float halfWidth = .65f,
+            IslandGroundFinishPath finish = null)
         {
             this.route = route ?? throw new ArgumentNullException(nameof(route));
             this.definition = definition != null ? definition : throw new ArgumentNullException(nameof(definition));
@@ -38,8 +39,10 @@ namespace RadioArchipelago.World
             this.lane = lane * definition.LateralScale; this.chartY = chartY; pivot = fixedPivot;
             glyphScale = Mathf.Min(1, Mathf.Max(.15f, halfWidth) / .38f);
             float distanceScale = Mathf.Max(.01f, definition.DistanceScale);
-            startHeight = route.Evaluate(definition.StartDistance + start * distanceScale).Position.y;
-            endHeight = route.Evaluate(definition.StartDistance + this.end * distanceScale).Position.y;
+            startHeight = finish != null ? finish.SurfaceY(start) - definition.TileElevation :
+                route.Evaluate(definition.StartDistance + start * distanceScale).Position.y;
+            endHeight = finish != null ? finish.SurfaceY(this.end) - definition.TileElevation :
+                route.Evaluate(definition.StartDistance + this.end * distanceScale).Position.y;
             grade = (endHeight - startHeight) / ((this.end - start) * distanceScale);
             steps = Mathf.Max(2, Mathf.CeilToInt((this.end - start) * distanceScale / .35f));
             lineVertices = (steps + 1) * 2;

@@ -1,4 +1,4 @@
-using DancingCats.Clone;
+using CloudBeat.Game;
 using UnityEngine;
 
 namespace RadioArchipelago.World
@@ -35,7 +35,7 @@ namespace RadioArchipelago.World
             if (t <= 0) return startHeight;
             if (t >= 1) return endHeight;
 
-            float nativeHeight = NativeRhythmRules.HeightForDistance(jumpDistance);
+            float nativeHeight = JumpPhysics.HeightForDistance(jumpDistance);
             float extraHeight = 0;
             for (int i = 1; i < ClearanceSamples; i++)
             {
@@ -52,7 +52,7 @@ namespace RadioArchipelago.World
             return Mathf.Lerp(startHeight, endHeight, t) + extraHeight * ArcShape(t);
         }
 
-        private static float ArcShape(float progress) => NativeRhythmRules.JumpY(0, 1, progress);
+        private static float ArcShape(float progress) => JumpPhysics.JumpY(0, 1, progress);
 
         /// <summary>Extra visible flight height, with exactly unchanged contact times and endpoints.</summary>
         public static float Boost(float jumpDistance, float startZ, float currentZ, float heightScale)
@@ -60,7 +60,7 @@ namespace RadioArchipelago.World
             if (jumpDistance <= .0001f || heightScale <= 1) return 0;
             float t = (currentZ - startZ) / jumpDistance;
             if (t <= 0 || t >= 1) return 0;
-            return (heightScale - 1) * NativeRhythmRules.HeightForDistance(jumpDistance) * ArcShape(t);
+            return (heightScale - 1) * JumpPhysics.HeightForDistance(jumpDistance) * ArcShape(t);
         }
     }
 }

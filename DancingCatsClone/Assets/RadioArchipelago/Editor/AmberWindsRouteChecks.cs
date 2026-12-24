@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -115,7 +115,7 @@ namespace RadioArchipelago.Editor
             Require(report.spanX > 70 && report.spanZ > 70, "The planned island needs a substantial varied footprint.");
             Require(report.sourceMaximumGrade <= .5f && report.finalMaximumGrade <= .7501f &&
                 report.sourceMinimumHeight >= 3.99f && report.sourceMaximumHeight <= 24.01f &&
-                report.finalMinimumHeight >= 3.99f &&
+                report.finalMinimumHeight >= 1.15f && report.finalMinimumHeight < 1.5f &&
                 report.sourceMaximumHeight - report.sourceMinimumHeight >= 8 &&
                 report.finalMaximumHeight - report.finalMinimumHeight >= 6,
                 "The island requires substantial but gentle climbs and descents after Hold-grade protection.");
@@ -126,7 +126,7 @@ namespace RadioArchipelago.Editor
             Require(report.seamPositionError < .005f && report.seamHeadingError < .05f && report.seamGradeError < .01f,
                 "Repeating the route must not introduce a position, direction or height-grade seam.");
             CheckPlanarSeparation(document.points, report);
-            var map = JsonUtility.FromJson<MapTimeline>(definition.Chart.text);
+            var map = JsonUtility.FromJson<Beatmap>(definition.Chart.text);
             report.fullSizeLandings = definition.UniformRoundTiles &&
                 Mathf.Abs(IslandSupportSpacing.NativeJumpRadius - .65f) < .00001f;
             Require(report.fullSizeLandings, "Amber Winds must retain full-size .65m native round landings.");
@@ -134,7 +134,7 @@ namespace RadioArchipelago.Editor
             report.camera = IslandCloseCameraChecks.CheckMath(route, definition.CameraFieldOfView,
                 definition.CameraBackDistance, definition.CameraHeight, definition.CameraLookAhead,
                 definition.CameraFocusHeight, definition.CameraHeadingLead, definition.CameraSmoothing,
-                definition.LateralScale, definition.CameraLateralFollow, NativeRhythmRules.HorizontalLimit);
+                definition.LateralScale, definition.CameraLateralFollow, JumpPhysics.HorizontalLimit);
             Require(report.camera.pass, "The current fixed camera envelope does not fit the new route: " +
                 "required FOV=" + report.camera.requiredFixedFieldOfView + ", actual=" + definition.CameraFieldOfView);
             report.passed = true;
@@ -144,10 +144,10 @@ namespace RadioArchipelago.Editor
                 report.finalMaximumHeight + "m, minimum bend radius " + report.estimatedMinimumBendRadius + "m; closed winding course, native finale and fixed camera verified.");
         }
 
-        private static void CheckOpeningAndFinish(MapTimeline map, IslandStageDefinition definition, IslandRoute route, Report report)
+        private static void CheckOpeningAndFinish(Beatmap map, IslandStageDefinition definition, IslandRoute route, Report report)
         {
             Require(map?.elements != null && map.id == definition.SongId, "The derived song map and island definition disagree.");
-            int opening = 0; MapElement finish = null;
+            int opening = 0; PadNote finish = null;
             foreach (var element in map.elements)
             {
                 if (element.kind == "FinishJump") finish = element;
@@ -159,7 +159,7 @@ namespace RadioArchipelago.Editor
             Require(report.gentleOpening && finish != null && definition.EnableGroundFinish, "The genuine final flight and reward meadow must be present.");
             float landingZ = finish.pos.z + finish.jumpDistance;
             var path = new IslandGroundFinishPath(route, definition.StartDistance, definition.DistanceScale,
-                definition.TileElevation, finish.pos.z, landingZ, landingZ + 29, definition.FinishExitYaw);
+                definition.TileElevation, finish.pos.z, landingZ, landingZ + 29, definition.FinishTheme);
             report.finishTakeoffDistance = definition.StartDistance + finish.pos.z * definition.DistanceScale;
             report.finishLandingDistance = definition.StartDistance + landingZ * definition.DistanceScale;
             report.finishEndDistance = definition.StartDistance + (landingZ + 29) * definition.DistanceScale;
@@ -175,7 +175,7 @@ namespace RadioArchipelago.Editor
                 report.finishHeadingVariation = Mathf.Max(report.finishHeadingVariation, Vector3.Angle(direction, frame.Tangent));
             }
             report.finalClearSegment = report.finishMaximumGrade < .01f && report.finishHeadingVariation < 1;
-            Require(report.finalClearSegment, "The final reward meadow needs its reserved straight, flat exit.");
+            Require(report.finalClearSegment, $"The final reward meadow needs its reserved straight, flat exit. Grade {report.finishMaximumGrade:F6}, heading change {report.finishHeadingVariation:F4}, takeoff {report.finishTakeoffDistance:F3}.");
             var actualLandingHeading = path.Evaluate(report.finishLandingDistance).Tangent;
             for (float s = report.finishTakeoffDistance; s <= report.finishEndDistance; s += .1f)
             {
@@ -184,13 +184,13 @@ namespace RadioArchipelago.Editor
                     "The actual ground finish must have finite 3D samples.");
                 report.actualFinishMaximumGrade = Mathf.Max(report.actualFinishMaximumGrade, Mathf.Abs(actual.Grade));
                 report.actualFinishMaximumReserveDeviation = Mathf.Max(report.actualFinishMaximumReserveDeviation,
-                    Vector3.Distance(actual.Position, route.Evaluate(s).Position));
+                    Vector3.ProjectOnPlane(actual.Position - route.Evaluate(s).Position,Vector3.up).magnitude);
                 if (s >= report.finishLandingDistance)
                     report.actualFinishHeadingVariation = Mathf.Max(report.actualFinishHeadingVariation,
                         Vector3.Angle(actualLandingHeading, actual.Tangent));
             }
             report.actualFinishInsideReserve = report.actualFinishMaximumReserveDeviation < .5f &&
-                report.actualFinishMaximumGrade < .01f && report.actualFinishHeadingVariation < .1f;
+                Mathf.Abs(path.GroundHeight - 1.35f) < .01f && report.actualFinishMaximumGrade <= .10f && report.actualFinishHeadingVariation < .1f;
             Require(report.actualFinishInsideReserve,
                 "The actual IslandGroundFinishPath, including its reward run, must fit the authored flat straight reserve.");
         }

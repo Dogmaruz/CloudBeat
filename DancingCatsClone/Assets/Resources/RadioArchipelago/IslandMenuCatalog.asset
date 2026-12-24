@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: IslandMenuCatalog
   m_EditorClassIdentifier: Assembly-CSharp::RadioArchipelago.UI.RadioIslandMenuCatalog
   Islands:
-  - Definition: {fileID: 11400000, guid: a48adf8923907ae449719be606c8d270, type: 2}
+  - SongId: LumiLai
+    StageName: EmeraldAbyss
     Skybox: {fileID: 2100000, guid: ea8937ccf51ad0841bc7555cde65413e, type: 2}
     AmbientSky: {r: 0.57, g: 0.72, b: 0.88, a: 1}
     AmbientEquator: {r: 0.39, g: 0.49, b: 0.54, a: 1}
@@ -22,7 +23,8 @@ MonoBehaviour:
     SunColor: {r: 1, g: 0.94, b: 0.82, a: 1}
     SunIntensity: 2.3
     SunRotation: {x: 0.38791165, y: -0.27470842, z: 0.12230807, w: 0.8712638}
-  - Definition: {fileID: 11400000, guid: b7fc4472da52f2141bda3b2e3ccf1e09, type: 2}
+  - SongId: TikoTa
+    StageName: CoralOasis
     Skybox: {fileID: 2100000, guid: 7f8f2044d4ce24049afecf88665df2cb, type: 2}
     AmbientSky: {r: 0.6, g: 0.73, b: 0.86, a: 1}
     AmbientEquator: {r: 0.6, g: 0.52, b: 0.46, a: 1}
@@ -31,7 +33,8 @@ MonoBehaviour:
     SunColor: {r: 1, g: 0.87, b: 0.71, a: 1}
     SunIntensity: 1.45
     SunRotation: {x: 0.35823807, y: -0.2710823, z: 0.10952436, w: 0.88667035}
-  - Definition: {fileID: 11400000, guid: 64b6c620cc724084fa8fee22208cd12e, type: 2}
+  - SongId: NoriNo
+    StageName: MoonResonance
     Skybox: {fileID: 2100000, guid: f67f2c6be2c2dd941b33997998f95d10, type: 2}
     AmbientSky: {r: 0.62, g: 0.64, b: 0.84, a: 1}
     AmbientEquator: {r: 0.6, g: 0.55, b: 0.67, a: 1}
@@ -40,7 +43,8 @@ MonoBehaviour:
     SunColor: {r: 1, g: 0.88, b: 0.84, a: 1}
     SunIntensity: 1.35
     SunRotation: {x: 0.35823807, y: -0.2710823, z: 0.10952436, w: 0.88667035}
-  - Definition: {fileID: 11400000, guid: ab0b93447c2fe91428eacf93d7985de5, type: 2}
+  - SongId: RadioTrio
+    StageName: AmberWinds
     Skybox: {fileID: 2100000, guid: 2f9b5eefd05f7d542b397abaaba49620, type: 2}
     AmbientSky: {r: 0.64, g: 0.74, b: 0.81, a: 1}
     AmbientEquator: {r: 0.61, g: 0.54, b: 0.43, a: 1}
@@ -49,3 +53,73 @@ MonoBehaviour:
     SunColor: {r: 1, g: 0.9, b: 0.73, a: 1}
     SunIntensity: 1.65
     SunRotation: {x: 0.31134236, y: -0.27644286, z: 0.095186904, w: 0.9042039}
+  - SongId: FiraRa
+    StageName: Firebloom
+    Skybox: {fileID: 2100000, guid: 7957a56b3a07d064a8997d0f89abac8b, type: 2}
+    AmbientSky: {r: 0.78, g: 0.73, b: 0.92, a: 1}
+    AmbientEquator: {r: 0.75, g: 0.55, b: 0.56, a: 1}
+    AmbientGround: {r: 0.37, g: 0.28, b: 0.38, a: 1}
+    FogColor: {r: 0.98, g: 0.76, b: 0.72, a: 1}
+    SunColor: {r: 1, g: 0.82, b: 0.64, a: 1}
+    SunIntensity: 1.85
+    SunRotation: {x: 0.3374705, y: -0.25031477, z: 0.09358885, w: 0.90260583}
+  - SongId: MiroRaka
+    StageName: SingingCliffs
+    Skybox: {fileID: 2100000, guid: b78d341ba3c8d5943ab6309909f7206c, type: 2}
+    AmbientSky: {r: 0.6, g: 0.76, b: 0.93, a: 1}
+    AmbientEquator: {r: 0.53, g: 0.68, b: 0.65, a: 1}
+    AmbientGround: {r: 0.36, g: 0.42, b: 0.51, a: 1}
+    FogColor: {r: 0.685, g: 0.891, b: 0.955, a: 1}
+    SunColor: {r: 1, g: 0.94, b: 0.78, a: 1}
+    SunIntensity: 1.72
+    SunRotation: {x: 0.32802954, y: -0.32802954, z: 0.122645214, w: 0.8773548}
+  - SongId: BoroToke
+    StageName: DrumValley
+    Skybox: {fileID: 2100000, guid: 3b689b25012ec7844a53c90b7a77c1f4, type: 2}
+    AmbientSky: {r: 0.65, g: 0.82, b: 0.95, a: 1}
+    AmbientEquator: {r: 0.52, g: 0.67, b: 0.55, a: 1}
+    AmbientGround: {r: 0.32, g: 0.43, b: 0.36, a: 1}
+    FogColor: {r: 0.8, g: 0.91, b: 0.91, a: 1}
+    SunColor: {r: 1, g: 0.91, b: 0.74, a: 1}
+    SunIntensity: 1.87
+    SunRotation: {x: 0.32087576, y: 0.25982723, z: -0.09200964, w: 0.9061251}
+  - SongId: PikoSela
+    StageName: StarGrove
+    Skybox: {fileID: 2100000, guid: f91ef700372d8c44499e206b8afe2230, type: 2}
+    AmbientSky: {r: 0.37, g: 0.5, b: 0.85, a: 1}
+    AmbientEquator: {r: 0.26, g: 0.46, b: 0.57, a: 1}
+    AmbientGround: {r: 0.18, g: 0.31, b: 0.4, a: 1}
+    FogColor: {r: 0.3, g: 0.44, b: 0.67, a: 1}
+    SunColor: {r: 0.76, g: 0.85, b: 1, a: 1}
+    SunIntensity: 1.52
+    SunRotation: {x: 0.27644286, y: -0.31134236, z: 0.095186904, w: 0.9042039}
+  - SongId: RumiNeli
+    StageName: SnowChimes
+    Skybox: {fileID: 2100000, guid: 2edb0e215a5eba24e9e2bcb092b1f328, type: 2}
+    AmbientSky: {r: 0.7, g: 0.77, b: 0.98, a: 1}
+    AmbientEquator: {r: 0.65, g: 0.69, b: 0.84, a: 1}
+    AmbientGround: {r: 0.47, g: 0.54, b: 0.75, a: 1}
+    FogColor: {r: 0.83, g: 0.83, b: 0.98, a: 1}
+    SunColor: {r: 1, g: 0.87, b: 0.95, a: 1}
+    SunIntensity: 1.44
+    SunRotation: {x: 0.2660293, y: 0.33578575, z: -0.099464275, w: 0.89809984}
+  - SongId: SoliSuni
+    StageName: SunHarbor
+    Skybox: {fileID: 2100000, guid: 78957598898b0c340a6bd2a0ba79350e, type: 2}
+    AmbientSky: {r: 0.6, g: 0.84, b: 0.99, a: 1}
+    AmbientEquator: {r: 0.57, g: 0.74, b: 0.72, a: 1}
+    AmbientGround: {r: 0.49, g: 0.5, b: 0.43, a: 1}
+    FogColor: {r: 0.82, g: 0.94, b: 0.99, a: 1}
+    SunColor: {r: 1, g: 0.95, b: 0.84, a: 1}
+    SunIntensity: 1.94
+    SunRotation: {x: 0.37577564, y: -0.34959874, z: 0.15565139, w: 0.8440059}
+  - SongId: VelaPela
+    StageName: CloudRegatta
+    Skybox: {fileID: 2100000, guid: 9fd087ec5f8e36641ab63c20ce88d9b4, type: 2}
+    AmbientSky: {r: 0.78, g: 0.69, b: 0.93, a: 1}
+    AmbientEquator: {r: 0.82, g: 0.61, b: 0.65, a: 1}
+    AmbientGround: {r: 0.47, g: 0.38, b: 0.55, a: 1}
+    FogColor: {r: 0.99, g: 0.79, b: 0.84, a: 1}
+    SunColor: {r: 1, g: 0.78, b: 0.62, a: 1}
+    SunIntensity: 1.79
+    SunRotation: {x: 0.23008141, y: 0.2998379, z: -0.07475798, w: 0.9228061}

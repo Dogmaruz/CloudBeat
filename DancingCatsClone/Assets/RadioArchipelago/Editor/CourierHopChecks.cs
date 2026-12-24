@@ -31,6 +31,7 @@ namespace RadioArchipelago.Editor
             Check("pause, reset and sequence restart", CheckPauseAndReset, failures);
             Check("role rebinding restores both rigs", CheckRebinding, failures);
             Check("long flight keeps arms and secondary motion", CheckLongFlight, failures);
+            Check("modular wingbeats with bundled backpacks", CourierWingChecks.Run, failures);
             if (failures.Count > 0)
                 throw new InvalidOperationException("RADIO_HOPS FAIL (" + failures.Count + "):\n" + string.Join("\n", failures));
             Debug.Log("RADIO_HOPS PASS: first-left/next-right body lean and independent feet; visible volume-preserving flight squash/stretch at 30/60/120 fps; contact squash survives immediate takeoff; rear-view yaw variation; unchanged gameplay root/collider; pause, reset, rebinding and sustained long-flight gestures.");

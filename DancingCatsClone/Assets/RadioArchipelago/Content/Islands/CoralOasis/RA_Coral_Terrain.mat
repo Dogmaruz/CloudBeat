@@ -36,6 +36,7 @@ Material:
     - _ProtectGameplaySurface: 1
     - _Road: 0
     - _Smoothness: 0.28
+    - _SurfaceKind: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

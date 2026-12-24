@@ -5,7 +5,7 @@ namespace RadioArchipelago.World
     [CreateAssetMenu(menuName = "Radio Archipelago/Island stage")]
     public sealed class IslandStageDefinition : ScriptableObject
     {
-        public string SongId = "AlwaysRememberMeowCat";
+        public string SongId = "LumiLai";
         public GameObject Prefab;
         [Tooltip("Authored rigid rooftop heads, with explicit node bindings, pivots and rotation speeds.")]
         public TextAsset RooftopMotionJson;
@@ -14,12 +14,7 @@ namespace RadioArchipelago.World
         public TextAsset ElevationJson;
         [Tooltip("Optional pilot chart copy. The source song timeline remains unchanged.")]
         public TextAsset Chart;
-        [Tooltip("Native FX meshes paired with readable pilot copies. Original imported assets remain unchanged.")]
-        public Mesh[] FxSourceMeshes = System.Array.Empty<Mesh>();
-        public Mesh[] FxReadableMeshes = System.Array.Empty<Mesh>();
-        [Tooltip("Explicit Player dependency for the dynamically created mint Hold materials.")]
-        public Shader HoldBodyShader;
-        [Tooltip("Transparent native tracer shader, also used for the soft white ride overlay.")]
+        [Tooltip("Transparent Cloud Beat inlay shader, also used for the soft white ride overlay.")]
         public Shader HoldTracerShader;
         [Range(0, 1)] public float HoldBandOpacity = .24f;
         [Range(0, 1)] public float HoldLineOpacity = 1f;

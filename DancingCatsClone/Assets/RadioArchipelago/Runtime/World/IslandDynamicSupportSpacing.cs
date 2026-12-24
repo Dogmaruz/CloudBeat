@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using UnityEngine;
 
 namespace RadioArchipelago.World
@@ -10,7 +10,7 @@ namespace RadioArchipelago.World
     {
         public const float MotionMargin = .02f;
         public const float SpringDifference = .21f;
-        private const double CycleRate = 2 * Math.PI / 30;
+        private const double CycleRate = PadSweep.MaximumSlope;
         private const double SampleStep = .005;
 
         public readonly struct Settings
@@ -32,14 +32,14 @@ namespace RadioArchipelago.World
 
         private readonly struct Support
         {
-            public readonly MapElement Element;
+            public readonly PadNote Element;
             public readonly IslandRoute.Frame Frame;
             public readonly float MinX, MaxX, MinY, MaxY, EndZ;
             public readonly double Speed;
             public readonly float LateralScale;
             public bool Follow => Element.id == 4 && Element.updateType == 2;
 
-            public Support(MapElement e, IslandRoute route, Settings settings)
+            public Support(PadNote e, IslandRoute route, Settings settings)
             {
                 Element = e; Frame = route.Evaluate(settings.StartDistance + (double)e.pos.z * settings.DistanceScale);
                 LateralScale = settings.LateralScale;
@@ -55,7 +55,7 @@ namespace RadioArchipelago.World
                 }
                 else if (e.id == 4 && e.updateType == 2)
                 {
-                    MinX = -NativeRhythmRules.HorizontalLimit; MaxX = NativeRhythmRules.HorizontalLimit;
+                    MinX = -JumpPhysics.HorizontalLimit; MaxX = JumpPhysics.HorizontalLimit;
                     EndZ = e.pos.z + Math.Max(0, e.mfendPos);
                     // Route motion and changing lateral basis are covered by a
                     // wide swept-lane reserve below, rather than guessing actor X.
@@ -65,7 +65,7 @@ namespace RadioArchipelago.World
         }
 
         public static void Resolve(IslandRoute route, IslandStageDefinition definition,
-            IReadOnlyList<MapElement> elements, float[] preferred, float[] radii, float forwardSpeed = 6.5f)
+            IReadOnlyList<PadNote> elements, float[] preferred, float[] radii, float forwardSpeed = 6.5f)
         {
             if (definition == null) throw new ArgumentNullException(nameof(definition));
             Resolve(route, new Settings(definition.StartDistance, definition.DistanceScale,
@@ -74,7 +74,7 @@ namespace RadioArchipelago.World
 
         /// <summary>Authoring gate using the same lifetime, sweep and spring reserve as runtime fitting.</summary>
         public static bool CanKeepRadius(IslandRoute route, Settings settings,
-            IReadOnlyList<MapElement> elements, int targetIndex, float radius)
+            IReadOnlyList<PadNote> elements, int targetIndex, float radius)
         {
             if (route == null || elements == null || targetIndex < 0 || targetIndex >= elements.Count ||
                 !Finite(radius) || radius < 0) throw new ArgumentException("A route, support index and finite radius are required.");
@@ -96,7 +96,7 @@ namespace RadioArchipelago.World
 
         /// <summary>Scalar overload shared by authoring checks without constructing scene objects.</summary>
         public static void Resolve(IslandRoute route, Settings settings,
-            IReadOnlyList<MapElement> elements, float[] preferred, float[] radii, RadiusLimit[] limits = null)
+            IReadOnlyList<PadNote> elements, float[] preferred, float[] radii, RadiusLimit[] limits = null)
         {
             if (route == null) throw new ArgumentNullException(nameof(route));
             if (elements == null || preferred == null || radii == null || elements.Count != preferred.Length || radii.Length != preferred.Length)
@@ -162,7 +162,7 @@ namespace RadioArchipelago.World
             double sampleStep = SampleStep / Math.Max(1, settings.LateralScale);
             int steps = Math.Max(1, (int)Math.Ceiling((high - low) / sampleStep));
             double actualStep = (high - low) / steps;
-            // For fixed-XZ supports, native sine/linear derivative bounds prove
+            // For fixed-XZ supports, the cubic/linear derivative bounds prove
             // the distance cannot drop farther than this between samples.
             double betweenSamples = (a.Speed + b.Speed) * actualStep * .5;
             for (int i = 0; i <= steps; i++)
@@ -210,8 +210,8 @@ namespace RadioArchipelago.World
         {
             IslandRoute.Frame frame = support.Follow ? route.Evaluate(settings.StartDistance + z * settings.DistanceScale) : support.Frame;
             bool movingFollow = support.Follow && high >= support.Element.pos.z;
-            float minX = support.Follow ? movingFollow ? -NativeRhythmRules.HorizontalLimit : support.Element.pos.x : support.MinX;
-            float maxX = support.Follow ? movingFollow ? NativeRhythmRules.HorizontalLimit : support.Element.pos.x : support.MaxX;
+            float minX = support.Follow ? movingFollow ? -JumpPhysics.HorizontalLimit : support.Element.pos.x : support.MinX;
+            float maxX = support.Follow ? movingFollow ? JumpPhysics.HorizontalLimit : support.Element.pos.x : support.MaxX;
             position = frame.Position + frame.Right * ((minX + maxX) * .5f * settings.LateralScale) + Vector3.up * ((support.MinY + support.MaxY) * .5f);
             right = frame.Right; halfLane = (maxX - minX) * .5f * settings.LateralScale; halfHeight = (support.MaxY - support.MinY) * .5f;
         }
@@ -219,7 +219,7 @@ namespace RadioArchipelago.World
         private static void Pose(IslandRoute route, Settings settings, Support support, float playerZ,
             out Vector3 position, out Vector3 right, out float halfLane)
         {
-            MapElement e = support.Element;
+            PadNote e = support.Element;
             IslandRoute.Frame frame = support.Frame;
             float x = e.pos.x, y = e.pos.y;
             halfLane = 0;
@@ -227,13 +227,13 @@ namespace RadioArchipelago.World
             {
                 float z = e.pos.z + Mathf.Clamp(playerZ - e.pos.z, 0, Math.Max(0, e.mfendPos));
                 frame = route.Evaluate(settings.StartDistance + (double)z * settings.DistanceScale);
-                x = 0; halfLane = NativeRhythmRules.HorizontalLimit * settings.LateralScale;
+                x = 0; halfLane = JumpPhysics.HorizontalLimit * settings.LateralScale;
             }
             else if (e.updateType == 3)
-                x = NativeRhythmRules.MoveCycleX(e.pos.x, e.pos.z - playerZ, e.msLeft != 0);
+                x = JumpPhysics.MoveCycleX(e.pos.x, e.pos.z - playerZ, e.msLeft != 0);
             else if (e.updateType == 1)
             {
-                float progress = NativeRhythmRules.MovePercent(e.pos.z - playerZ, e.begin, e.end);
+                float progress = JumpPhysics.MovePercent(e.pos.z - playerZ, e.begin, e.end);
                 x = Mathf.Lerp(e.mstartPos.x, e.pos.x, progress); y = Mathf.Lerp(e.mstartPos.y, e.pos.y, progress);
             }
             position = frame.Position + frame.Right * (x * settings.LateralScale) + Vector3.up * y;
@@ -277,7 +277,7 @@ namespace RadioArchipelago.World
             return x * x + z * z;
         }
 
-        private static bool Round(MapElement e) => e.id == 0 || e.id == 1 || e.id == 4;
+        private static bool Round(PadNote e) => e.id == 0 || e.id == 1 || e.id == 4;
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
 }

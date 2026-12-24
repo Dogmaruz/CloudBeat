@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Политика конфиденциальности игры «Ритм облаков»</title>
+  <style>
+    :root { color-scheme: light; --ink:#202c56; --teal:#086762; --line:#d3e4e6; --soft:#456075 }
+    * { box-sizing:border-box }
+    body { margin:0; color:var(--ink); background:#fffdf6; font:1.05rem/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; overflow-wrap:anywhere }
+    .wrap { width:min(66rem, 100% - 2.4rem); margin-inline:auto }
+    a { color:var(--teal); text-decoration-thickness:1px; text-underline-offset:.2em }
+    a:focus-visible, summary:focus-visible { outline:3px solid #a7482a; outline-offset:4px }
+    #draft { background:#ffedc0; color:#673d10; border-bottom:1px solid #f0c77b; padding:1rem 0; font-size:.96rem }
+    #draft p { margin:.4rem 0 }
+    summary { cursor:pointer; font-weight:700 }
+    header { background:linear-gradient(140deg,#d4f7ff,#c9f4e9); padding:2rem 0 2.4rem; border-bottom:1px solid #bddfe1 }
+    .brand { display:flex; align-items:center; gap:.68rem; font-size:1.28rem; font-weight:800 }
+    .brand svg { width:3.1rem; height:3.1rem; flex:none }
+    h1 { margin:1.5rem 0 .85rem; font-size:clamp(1.33rem,5.25vw,3rem); line-height:1.13; letter-spacing:-.03em; hyphens:auto }
+    .edition { margin:0; color:#234f5d; font-size:.97rem }
+    .columns { display:grid; grid-template-columns:14.5rem minmax(0,1fr); gap:clamp(2rem,6vw,5rem); margin-top:2.5rem }
+    nav { align-self:start; position:sticky; top:1.5rem; border-left:.22rem solid #66ccb6; padding-left:1rem; font-size:.99rem }
+    nav a { display:block; padding:.32rem 0; text-decoration:none }
+    nav a:hover { text-decoration:underline }
+    main { max-width:45rem; min-width:0 }
+    h2 { margin:0 0 .85rem; line-height:1.2; letter-spacing:-.02em; font-size:clamp(1.3rem,3vw,1.56rem) }
+    section { scroll-margin-block:1.2rem; padding:1.8rem 0; border-top:1px solid var(--line) }
+    section:first-child { padding-top:0; border-top:none }
+    p { margin:.7rem 0 }
+    p:last-child { margin-bottom:0 }
+    .lead { font-size:1.11rem }
+    .field { white-space:pre-line }
+    ol,ul { padding-left:1.35rem; margin:.75rem 0 }
+    li+li { margin-top:.4rem }
+    .attention { padding:.85rem 1rem; border-radius:.6rem; color:#5d401e; background:#fff1ce }
+    footer { border-top:1px solid var(--line); padding:1.5rem 0 2.5rem; font-size:.95rem; color:var(--soft) }
+    footer .wrap { display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem }
+    @media (max-width:49rem) {
+      header { padding:1.35rem 0 1.7rem }
+      .columns { display:block; margin-top:1.5rem }
+      nav { position:static; margin-bottom:2rem; display:flex; gap:.2rem 1.1rem; flex-wrap:wrap }
+      nav a { text-decoration:underline; padding-block:.22rem }
+      body { font-size:1rem }
+    }
+    @media print {
+      nav,footer a { display:none }
+      .columns { display:block }
+      body { font-size:10pt; background:white }
+      .wrap,main { width:100%; max-width:none }
+      h1 { font-size:20pt }
+      h2 { break-after:avoid }
+      section { padding:.8rem 0 }
+    }
+  </style>
+</head>
+<body id="start">
+  <!-- DRAFT:BEGIN -->
+  <aside id="draft" aria-label="Инструкция издателю"><p><strong>До публикации</strong> заполните технический раздел для фактической версии Яндекс Рекламы, включая данные, получателей, цели, основания, сроки, порядок отказа и режим для детей. Проверочные сборки 2 и 3 рекламного SDK не содержат.</p>
+    <div class="wrap">
+      <strong>Проект для проверки издателем. Не опубликован.</strong>
+      <p>Поля в двойных фигурных скобках нужно заполнить до размещения. Сверьте политику с работой итоговой сборки, почтового сервиса и хостинга. Текст ещё не прошёл юридическую проверку.</p>
+      <details>
+        <summary>Как получить страницу для сайта</summary>
+        <p>Вне проекта создайте копию owner.example.json с именем owner.json. Заполните все десять полей по инструкции в Store/Listing.md. Выполните New-Publication.ps1. Скрипт уберёт эту памятку и сохранит страницу отдельно от Publisher.json. На сайт предназначен только полученный index.html.</p>
+      </details>
+    </div>
+  </aside>
+  <!-- DRAFT:END -->
+  <header>
+    <div class="wrap">
+      <div class="brand">
+        <svg viewBox="0 0 60 60" aria-hidden="true">
+          <circle cx="30" cy="30" r="29" fill="#087c80"/>
+          <path fill="#fffdf5" d="M17 46C5 45 4 28 17 26c1-10 15-12 21-4 9-4 17 2 15 11 6 6 0 13-7 13z"/>
+          <path fill="#ffcc55" stroke="#855526" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m31 8 4 9 10 1.6-7.5 7 2 10-8.5-5-9 5 1.8-10-7-7L27 17z"/>
+        </svg>
+        Ритм облаков
+      </div>
+      <h1>Политика конфиденциальности</h1>
+      <p class="edition">Для игры версии 1.0 на Android · Редакция 1.0 · Действует с {{effectiveDate}}</p>
+    </div>
+  </header>
+  <div class="wrap columns">
+    <nav aria-label="Разделы политики">
+      <a href="#summary">Коротко для семьи</a>
+      <a href="#local">Прогресс в игре</a>
+      <a href="#delete">Как удалить данные</a>
+      <a href="#support">Письма в поддержку</a>
+      <a href="#technical">Технические сведения</a>
+      <a href="#website">Посещение сайта</a>
+      <a href="#contact">Контакты и запросы</a>
+    </nav>
+    <main>
+      <section id="summary">
+        <h2>Коротко для семьи</h2>
+        <p class="lead">В «Ритм облаков» можно играть без интернета и регистрации. Игра хранит прогресс на устройстве. Подписок и покупок за деньги нет. В первом публичном выпуске предусмотрена Яндекс Реклама. Для показа объявлений требуется подключение к интернету.</p>
+        <p>Для игры не нужно вводить имя, возраст, номер телефона или почту. В игре нет чата и общедоступной таблицы рекордов. Звёзды можно заработать во время забега и потратить на героев и вещи.</p>
+        <p>Если ты ребёнок, попроси взрослого помочь с письмом в поддержку или переходом на сайт. Не отправляй свои фотографии, имя, адрес и другие личные сведения.</p>
+      </section>
+      <section id="local">
+        <h2>Прогресс в игре</h2>
+        <p>Чтобы при следующем запуске можно было вернуться к своим островам и образам, игра записывает на устройстве несколько видов сведений.</p>
+        <ul>
+          <li>Выбранная мелодия, открытые острова, число попыток, завершённые уровни и очки помогают продолжить путешествие и сравнить результаты.</li>
+          <li>Баланс звёзд, открытые герои, вещи и записи о наградах нужны для сохранения покупок за звёзды и защиты от повторного начисления наград.</li>
+          <li>Выбранный образ, громкость, параметры вибрации и эффектов, а также отметка об обучении сохраняют ваши настройки.</li>
+        </ul>
+        <p>Приложение хранит профиль и его запасную копию на устройстве. Если сохранение не удаётся прочитать, игра может оставить отдельную копию повреждённых записей для восстановления. Облачной синхронизации игрового профиля нет.</p>
+      </section>
+      <section id="delete">
+        <h2>Как удалить данные</h2>
+        <p>Локальные записи сохраняются между запусками, пока игра их не обновит или вы не удалите данные приложения. Если хотите начать заново, попросите взрослого выполнить следующие действия.</p>
+        <ol>
+          <li>Откройте настройки Android и перейдите в раздел «Приложения».</li>
+          <li>Выберите «Ритм облаков» и откройте раздел «Хранилище» или «Память».</li>
+          <li>Выберите «Очистить данные» или «Очистить хранилище» и подтвердите действие. Названия зависят от устройства.</li>
+        </ol>
+        <p class="attention"><strong>Это удалит прогресс и локальные копии.</strong> Пропадут звёзды, рекорды, открытые острова и образы. Издатель не сможет вернуть их из облака. Очистка только кеша не сбрасывает профиль.</p>
+        <p>Удаление игры также может привести к потере прогресса. Настройки переноса данных между устройствами зависят от производителя. Очистка данных игры не удаляет переписку с поддержкой или отзывы в магазине.</p>
+      </section>
+      <section id="support">
+        <h2>Письма в поддержку</h2>
+        <p>Взрослый может самостоятельно написать по адресу <strong>{{supportEmail}}</strong>. Для разбора ошибки обычно достаточно версии игры, модели устройства, названия острова и описания проблемы. Не прикладывайте сведения о ребёнке, пароли или платёжные данные.</p>
+        <p>При отправке письма мы получаем адрес отправителя, дату обращения, текст и добавленные вами вложения. Почтовый сервис также может передать указанное в нём имя. Эти сведения нужны, чтобы уточнить обстоятельства, найти причину ошибки и ответить вам. Игра не прикрепляет к письму профиль или журнал действий.</p>
+        <p class="field">{{supportProcessing}}</p>
+        <p class="field">{{supportRetention}}</p>
+        <p>Отзывы в магазине видны другим пользователям. Для изменения или удаления отзыва воспользуйтесь средствами магазина. Не публикуйте личные данные в отзыве.</p>
+      </section>
+      <section id="technical">
+        <h2>Технические сведения</h2>
+        <p>Игра учитывает язык системы, размер экрана и возможности устройства, чтобы подобрать оформление и режим отображения. Настройка вибрации управляет откликом устройства во время игры.</p>
+        <p class="field">{{diagnostics}}</p>
+        <p>Android и магазин приложений могут обрабатывать сведения об установках, обновлениях и сбоях по своим правилам. Параметры системной диагностики можно проверить в настройках устройства.</p>
+      </section>
+      <section id="website">
+        <h2>Посещение сайта</h2>
+        <p>Краткую политику можно прочитать прямо в игре без сети. Откройте «Настройки», затем «Об игре» и «Конфиденциальность». Чтобы перейти из игры на эту страницу, взрослому нужно решить пример и подтвердить открытие браузера.</p>
+        <p>При открытии страницы браузер подключается к сайту. Для доставки страницы сервер получает IP-адрес, время запроса, запрошенный адрес и технические сведения о браузере. Игровой профиль и ответ на пример к запросу не прикрепляются.</p>
+        <p class="field">{{hostingDetails}}</p>
+        <p class="field">{{webLogRetention}}</p>
+      </section>
+      <section id="contact">
+        <h2>Контакты и запросы</h2>
+        <p>Издатель игры — <strong>{{publisher}}</strong>.</p>
+        <p class="field">{{operatorDetails}}</p>
+        <p>По вопросам о данных пишите на <strong>{{supportEmail}}</strong>. Вы можете запросить сведения об обработке, попросить исправить или удалить данные, прекратить их обработку или отозвать согласие, если оно служило основанием обработки.</p>
+        <p>Уточните, к какому обращению относится запрос. По вопросам о ребёнке к нам может обратиться его законный представитель. Не отправляйте документы и дополнительные личные сведения без необходимости. Если нужно подтвердить полномочия или личность, мы уточним, как это сделать.</p>
+        <p>Изменения политики публикуются на этой странице с новой датой действия. Адрес действующей редакции — <span class="field">{{privacyUrl}}</span>.</p>
+      </section>
+    </main>
+  </div>
+  <footer>
+    <div class="wrap"><span>Ритм облаков · Android · 1.0</span><a href="#start">Наверх</a></div>
+  </footer>
+</body>
+</html>

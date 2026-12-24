@@ -15,7 +15,7 @@ using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace DancingCats.Clone.Editor
+namespace CloudBeat.Game.Editor
 {
     /// <summary>Actual Editor/DSP play review using only real Input System mouse events.</summary>
     [InitializeOnLoad]
@@ -25,42 +25,65 @@ namespace DancingCats.Clone.Editor
         private const string OtherReview = "RadioArchipelago.EditorReview";
         private const string GuideKey = "DancingCatsClone.v1.howToPlaySeen";
         private const string CourierKey = "RadioArchipelago.v1.courier";
-        private const string LegacySongId = "AlwaysRememberMeowCat";
-        private static string ReviewSongId => SessionState.GetString(Key + ".song", LegacySongId);
+        private const string DefaultSongId = "LumiLai";
+        private const string FiraSong="FiraRa", MiroSong="MiroRaka", BoroSong="BoroToke";
+        private static string ReviewHero(string song) => song switch
+        {
+            "LumiLai" => "sail", "TikoTa" => "signal",
+            "NoriNo" => "orbit", "RadioTrio" => "soli", FiraSong => "fira", MiroSong => "miro", BoroSong => "boro",
+            "PikoSela" => "piko", "RumiNeli" => "rumi", "SoliSuni" => "soli", "VelaPela" => "vela", _ => null
+        };
+        private static string OutfitKey(string id,string slot) =>
+            "RadioArchipelago.v1.outfit."+ReviewHero(id)+"."+slot;
+        private static string ReviewPackKey=>OutfitKey(ReviewSongId,"Backpack");
+        private static string ReviewHatKey=>OutfitKey(ReviewSongId,"Hat");
+        private static string ReviewSongId => SessionState.GetString(Key + ".song", DefaultSongId);
+        private static bool IsMenuIslandReview => SessionState.GetBool(Key + ".publicIsland", false);
         private static bool IsCoralReview => SessionState.GetString(Key + ".scenePath", "") == RadioArchipelago.Editor.CoralOasisIslandJobs.ScenePath;
         private static bool IsMoonReview => SessionState.GetString(Key + ".scenePath", "") == RadioArchipelago.Editor.MoonResonanceIslandJobs.ScenePath;
         private static bool IsAmberReview => SessionState.GetString(Key + ".scenePath", "") == RadioArchipelago.Editor.AmberWindsIslandJobs.ScenePath;
-        private static bool IsIndependentIslandReview => IsCoralReview || IsMoonReview || IsAmberReview;
-        private static string ReviewFolder => IsAmberReview ? RadioArchipelago.Editor.AmberWindsIslandJobs.ReviewFolder + "/PlayReview" : IsMoonReview ? RadioArchipelago.Editor.MoonResonanceIslandJobs.ReviewFolder + "/PlayReview" : IsCoralReview
+        private static bool IsIndependentIslandReview => IsCoralReview || IsMoonReview || IsAmberReview || IsMenuIslandReview;
+        private static string ReviewFolder =>
+            IsMenuIslandReview && ReviewSongId=="LumiLai" ? "Library/RadioArchipelago/EmeraldAbyss/GlideReview" :
+            IsMenuIslandReview && ReviewSongId=="TikoTa" ? "Library/RadioArchipelago/CoralOasis/GlideReview" :
+            IsMenuIslandReview && ReviewSongId=="PikoSela" ? "Library/RadioArchipelago/StarGrove/PlayReview" :
+            IsMenuIslandReview && ReviewSongId=="RumiNeli" ? "Library/RadioArchipelago/SnowChimes/PlayReview" :
+            IsMenuIslandReview && ReviewSongId=="SoliSuni" ? "Library/RadioArchipelago/SunHarbor/PlayReview" :
+            IsMenuIslandReview && ReviewSongId=="VelaPela" ? "Library/RadioArchipelago/CloudRegatta/PlayReview" :
+            IsMenuIslandReview && ReviewSongId==BoroSong ? "Library/RadioArchipelago/DrumValley/PlayReview" :
+            IsMenuIslandReview && ReviewSongId=="NoriNo" ? "Library/RadioArchipelago/MoonResonance/PathReview" :
+            IsMenuIslandReview && ReviewSongId=="RadioTrio" ? "Library/RadioArchipelago/AmberWinds/PathReview" :
+            ReviewSongId==MiroSong ? "Library/RadioArchipelago/SingingCliffs/PlayReview" : IsMenuIslandReview ? "Library/RadioArchipelago/Firebloom/PlayReview" :
+            IsAmberReview ? RadioArchipelago.Editor.AmberWindsIslandJobs.ReviewFolder + "/PlayReview" : IsMoonReview ? RadioArchipelago.Editor.MoonResonanceIslandJobs.ReviewFolder + "/PlayReview" : IsCoralReview
             ? RadioArchipelago.Editor.CoralOasisIslandJobs.ReviewFolder + "/PlayReview" : IslandPilotJobs.ReviewPath;
         private static readonly List<string> Errors = new List<string>(), Notes = new List<string>(), Images = new List<string>();
         private static readonly List<InputDevice> Disabled = new List<InputDevice>();
-        private static readonly HashSet<OriginalTile> Consumed = new HashSet<OriginalTile>();
-        private static readonly HashSet<OriginalTile> ScoredContacts = new HashSet<OriginalTile>();
-        private static readonly HashSet<OriginalTile> ScoredHoldPoints = new HashSet<OriginalTile>();
-        private static readonly HashSet<OriginalTile> FullRangePlatforms = new HashSet<OriginalTile>();
-        private static readonly Dictionary<OriginalTile, Vector2> Moving = new Dictionary<OriginalTile, Vector2>();
-        private static readonly Dictionary<OriginalTile, HoldLifetime> HoldLifetimes = new Dictionary<OriginalTile, HoldLifetime>();
+        private static readonly HashSet<RhythmPad> Consumed = new HashSet<RhythmPad>();
+        private static readonly HashSet<RhythmPad> ScoredContacts = new HashSet<RhythmPad>();
+        private static readonly HashSet<RhythmPad> ScoredHoldPoints = new HashSet<RhythmPad>();
+        private static readonly HashSet<RhythmPad> FullRangePlatforms = new HashSet<RhythmPad>();
+        private static readonly Dictionary<RhythmPad, Vector2> Moving = new Dictionary<RhythmPad, Vector2>();
+        private static readonly Dictionary<RhythmPad, HoldLifetime> HoldLifetimes = new Dictionary<RhythmPad, HoldLifetime>();
         private static readonly List<HoldEvidence> HoldSamples = new List<HoldEvidence>(48);
         private static readonly List<HoldHandoffEvidence> HoldHandoffs = new List<HoldHandoffEvidence>(16);
         private static readonly List<TerrainFrameEvidence> TerrainFrames = new List<TerrainFrameEvidence>(16);
         private static readonly object[] DynamicUpdate = { InputUpdateType.Dynamic };
         private static readonly MethodInfo UpdateInput = typeof(InputSystem).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(InputUpdateType) }, null);
         private const BindingFlags NativePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
-        private static readonly FieldInfo NativeDestination = typeof(OriginalPlayController).GetField("_destinationX", NativePrivate);
-        private static readonly FieldInfo NativePointerOrigin = typeof(OriginalPlayController).GetField("_pointerOrigin", NativePrivate);
-        private static readonly FieldInfo NativeDragOrigin = typeof(OriginalPlayController).GetField("_dragOrigin", NativePrivate);
-        private static readonly FieldInfo NativeDragging = typeof(OriginalPlayController).GetField("_dragging", NativePrivate);
-        private static readonly FieldInfo NativeLastLanding = typeof(OriginalPlayController).GetField("_lastLanding", NativePrivate);
-        private static readonly FieldInfo NativeLocalFinishZ = typeof(OriginalPlayController).GetField("_localFinishZ", NativePrivate);
-        private static readonly FieldInfo NativeLapOffset = typeof(OriginalPlayController).GetField("_lapOffset", NativePrivate);
+        private static readonly FieldInfo NativeDestination = typeof(IslandRun).GetField("_steeringX", NativePrivate);
+        private static readonly FieldInfo NativePointerOrigin = typeof(IslandRun).GetField("_gestureX", NativePrivate);
+        private static readonly FieldInfo NativeDragOrigin = typeof(IslandRun).GetField("_gestureLane", NativePrivate);
+        private static readonly FieldInfo NativeDragging = typeof(IslandRun).GetField("_dragging", NativePrivate);
+        private static readonly FieldInfo NativeLastLanding = typeof(IslandRun).GetField("_previousPad", NativePrivate);
+        private static readonly FieldInfo NativeLocalFinishZ = typeof(IslandRun).GetField("_finishLineZ", NativePrivate);
+        private static readonly FieldInfo NativeLapOffset = typeof(IslandRun).GetField("_chartOriginZ", NativePrivate);
         private static readonly FieldInfo StageProxyMap = typeof(IslandStagePresentation).GetField("proxyBySource", NativePrivate);
         private static readonly FieldInfo ProxyRenderer = typeof(IslandStagePresentation).GetNestedType("TileProxy", BindingFlags.NonPublic)?.GetField("renderer", NativePrivate);
         private static readonly TraceFrame[] TraceFrames = new TraceFrame[240];
-        private static readonly TraceContact[] TraceContacts = new TraceContact[96];
+        private static readonly TraceContact[] TraceContacts = new TraceContact[1024];
         private static int traceFrameCount, traceFrameWrite, traceContactCount, traceContactWrite;
         private static float traceScreenWidth;
-        private static OriginalPlayController game;
+        private static IslandRun game;
         private static IslandStagePresentation stage;
         private static UniversalAdditionalCameraData stageCameraData;
         private static Renderer[] courierRenderers;
@@ -68,10 +91,8 @@ namespace DancingCats.Clone.Editor
         private static Transform finishVisual;
         private static bool finishHeadingReady;
         private static float previousFinishHeading;
-        private static Vector3 departureCameraStart;
-        private static Quaternion departureCameraStartRotation;
-        private static float previousDepartureProgress;
-        private static bool departureSeen, departureEarlyCaptured, departureMidCaptured, departureLateCaptured, departureHiddenCaptured;
+        private static bool finishTurnCaptured, danceCaptured, burstCaptured, finalPoseCaptured;
+        private static float previousCelebrationTime;
         private static Renderer[] natureRenderers;
         private static Mesh geometryScratch;
         private static readonly List<Vector3> GeometryVertices = new List<Vector3>(8192);
@@ -84,7 +105,7 @@ namespace DancingCats.Clone.Editor
         private static Mouse pointer, previousMouse;
         private static InputSettings previousSettings, reviewSettings;
         private static Report report;
-        private static int step, pressedFrame, lastFrame, captureIndex, previousLap, armPhase, armFrame;
+        private static int step, pressedFrame, lastFrame, captureIndex, previousLap, armPhase, armFrame, resultFrames;
         private static float dragOrigin, previousYaw;
         private static float fixedCameraFieldOfView;
         private static int pauseScore, pauseSamples;
@@ -92,6 +113,7 @@ namespace DancingCats.Clone.Editor
         private static Quaternion pauseCamera;
         private static double deadline, readyAt, startedDsp, pausedDsp, pauseClock, lastDsp, lastClock, lastWrite;
         private static bool started, bigLaunch, holdCaptured, glideCaptured, bigCaptured, movingCaptured, turnCaptured;
+        private static double pauseTestAt;
         private static bool holdRideCaptured, markerCaptured, radioMidCaptured, radioLateCaptured;
         private static bool faunaCaptured, cloudsCaptured, cloudBankCaptured;
         private static bool groundJumpCaptured, groundLandingCaptured, groundCoinsCaptured;
@@ -108,12 +130,18 @@ namespace DancingCats.Clone.Editor
             public bool hadProfile, hadGuide, hadCourier;
             public string profile;
             public int guide, courier;
+            public bool hadReviewPack;
+            public int reviewPack;
+            public bool hadReviewHat;
+            public int reviewHat;
+            public SavedScene[] priorScenes;
         }
+        [Serializable] private sealed class SavedScene { public string path; public bool loaded, active; }
 
         [Serializable] private struct TraceFrame
         {
             public int frame, reviewStep, score, streak, lastLandingSource, supportSource;
-            public ClonePhase phase;
+            public RunPhase phase;
             public double chartClock, dspTime;
             public Vector3 actor, jumpStart;
             public float jumpDistance, jumpPercent;
@@ -128,17 +156,19 @@ namespace DancingCats.Clone.Editor
         [Serializable] private struct TraceContact
         {
             public int frame, reviewStep, scoreBefore, sourceIndex, id, updateType;
-            public double chartClock, dspTime;
-            public float currentX;
+            public double chartClock, dspTime, nominalGameTime, dspStart, clockOffset, effectiveDelay;
+            public float currentX, rate, userDelay, lapOffset;
+            public int musicSamples, musicFrequency;
             public Vector3 actor, contact, jumpStart;
         }
 
         [Serializable] private sealed class TraceReport
         {
-            public string runId;
+            public string runId, songId, chartSha256;
+            public int sampleRate, eventCount;
             public float screenWidth;
             public bool nativeBindingsComplete;
-            public string scope = "Read-only QA telemetry: latest 240 actual PlayerLoop frames and latest 96 real score-contact events in chronological order. nextTarget is the current Bot candidate; qaMappedTargetX reconstructs the last pointer command. No input/controller state is changed by this trace.";
+            public string scope = "Read-only QA telemetry: latest 240 actual PlayerLoop frames and up to 1024 real score-contact events in chronological order. nextTarget is the current Bot candidate; qaMappedTargetX reconstructs the last pointer command. No input/controller state is changed by this trace.";
             public TraceFrame[] frames;
             public TraceContact[] sourceContacts;
         }
@@ -147,8 +177,10 @@ namespace DancingCats.Clone.Editor
         {
             public string state = "running", runId, song = ReviewSongId, details;
             public string songAudioResource, reviewMapId;
+            public string frameFolder, courierId, equippedBackpack;
+            public int frameRate, capturedFrames, firstFrame = -1, lastFrame = -1, largestFrameGap;
             public int recordingSamples, recordingFrequency;
-            public string traceFile;
+            public string traceFile, chartSha256;
             public string scene;
             public bool coralOasisReview, expectedRouteSeam;
             public int requiredTerrainCaptures;
@@ -196,6 +228,10 @@ namespace DancingCats.Clone.Editor
             public int maxExpiredHoldVisuals, visibleExitDiscs, readableEffectReplacements, projectedEffectVertices;
             public float maxHoldTriangleChartEdge;
             public int peakVisibleProjectedVertices, framesOver50Ms, coinsBound, maxVisibleCoins, coinsCollected, unmappedCoins;
+            public int glideStarsOffered, glideStarsCollected, finishStarsCollected, initialWallet, finalWallet;
+            public int[] winterGuestFrames;
+            public bool winterCalendarVerified;
+            public string winterDate;
             public bool signalSparkCurrencySelected, signalSparksSeen, signalSparkLineCaptured;
             public int boundSignalSparks, maxVisibleSignalSparks, maxVisibleConsumedSignalSparks, signalSparkVisibleFrames, signalSparkDisappearanceSamples;
             public float meanProjectionCpuMs, peakProjectionCpuMs, meanObservedFrameMs, maxObservedFrameMs;
@@ -203,6 +239,14 @@ namespace DancingCats.Clone.Editor
             public int geometryRebuilds, geometryReuses, geometryParityChecks, geometryParityFailures, poolGrowth;
             public long projectedVertices, reusedVertices;
             public int requiredHolds, requiredLongHolds, requiredGlides, requiredCollectibleMarkers, requiredBigJumps, requiredMovingTiles;
+            public int wingFrames,wingGroundFrames,firstWingFrame=-1,maxMultiplier;
+            public float minWingStroke=1f, maxWingStroke=-1f;
+            public int wingPoseSamples, invalidWingPoses;
+            public float maxWingSocketError, maxWingAngleError, maxWingSweepDegrees, maxWingTurnFraction;
+            public int[] wingTurnFrames = { -1, -1, -1, -1 };
+            public List<string> voiceClips=new List<string>();
+            public List<float> voiceSeconds=new List<float>();
+            public List<float> voiceClock=new List<float>();
             public int requiredScoreContacts, scoredScoreContacts, requiredHoldPoints, scoredHoldPoints;
             public int preservedMusicalEvents;
             public string[] missingScoreContacts;
@@ -222,10 +266,11 @@ namespace DancingCats.Clone.Editor
             public double groundLandingClock;
             public float finishHoverHeight, finishRotationDegrees;
             public int finishHoverRotationSamples;
-            public int forwardFinishSamples, departureSamples, departureHiddenFrames, departureCollectedCoinsAtStart;
-            public bool departureStarted, departureComplete, departureAfterNativeWin, departureCourierHidden;
-            public float maxFinishCollectionYawError, maxDepartureCameraPositionError, maxDepartureCameraRotationError;
-            public float maxDepartureRise, maxDepartureForward, minimumDepartureScale = 1;
+            public int forwardFinishSamples, celebrationSamples, centeredDanceFrames, leftSteps, rightSteps;
+            public int visibleFireworkFrames, maxVisibleBursts, celebrationCoins;
+            public float maxFinishCollectionYawError, maxDanceCenterError, minDanceFacingDot=1;
+            public float lowestDanceSole=100, highestDanceSole=-100;
+            public bool turnSeen, danceSeen, fireworksSeen, finalPoseSeen;
             public int gladePolicyChecks, gladePolicyViolations, preFinishActiveViolations, hiddenEarlyGladeFrames, activeFinalGladeFrames;
             public string gladeOverlapScope = "Generated-glade samples describe potential geometry intersections. visibleGladeOverlap additionally requires an active glade and a drawn tile; inactive generated geometry is not a rendered obstruction.";
             public int courierIndex, cameraSmoothingSamples;
@@ -340,7 +385,34 @@ namespace DancingCats.Clone.Editor
         [MenuItem("Radio Archipelago/Amber Winds/Review full song")]
         public static void BeginAmberWinds() => BeginCourier(0, RadioArchipelago.Editor.AmberWindsIslandJobs.ScenePath);
 
-        private static void BeginCourier(int courierIndex, string scenePath = IslandPilotJobs.ScenePath, float boundedSeconds = 0)
+        [MenuItem("Radio Archipelago/Firebloom/Record Fira full song")]
+        public static void BeginFira()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<RadioArchipelago.CourierCatalog>("Assets/RadioArchipelago/Content/CourierCatalog.asset");
+            int index = catalog == null ? -1 : Array.FindIndex(catalog.entries, c => c.id == "fira" && c.defaultBackpackId == "backpack_Fira");
+            Require(index >= 0, "Fira and her standard backpack must be in the courier catalog.");
+            BeginCourier(index, RadioArchipelago.Editor.IslandAbyssJobs.ScenePath, menuSong: FiraSong);
+        }
+
+        [MenuItem("Ритм облаков/Поющие утёсы/Записать прохождение")]
+        public static void BeginMiro()
+        {
+            var catalog=AssetDatabase.LoadAssetAtPath<RadioArchipelago.CourierCatalog>("Assets/RadioArchipelago/Content/CourierCatalog.asset");
+            int index=Array.FindIndex(catalog.entries,c=>c.id=="miro" && c.defaultBackpackId=="backpack_Miro");
+            Require(index>=0,"Miro and the standard backpack must be in the courier catalog.");
+            BeginCourier(index,RadioArchipelago.Editor.IslandAbyssJobs.ScenePath,menuSong:MiroSong);
+        }
+
+        public static void BeginPublicIsland(string song, bool holidayPreview=false)
+        {
+            var catalog=AssetDatabase.LoadAssetAtPath<RadioArchipelago.CourierCatalog>("Assets/RadioArchipelago/Content/CourierCatalog.asset");
+            int index=Array.FindIndex(catalog.entries,c=>c.id==ReviewHero(song));
+            Require(index>=0,"Missing review courier.");
+            SessionState.SetBool(Key+".holidayPreview", song=="RumiNeli" && holidayPreview);
+            BeginCourier(index,RadioArchipelago.Editor.IslandAbyssJobs.ScenePath,menuSong:song);
+        }
+
+        private static void BeginCourier(int courierIndex, string scenePath = IslandPilotJobs.ScenePath, float boundedSeconds = 0, string menuSong = null)
         {
             RequireCleanEditor();
             if (!File.Exists(scenePath)) throw new FileNotFoundException("Create the requested saved island scene first.", scenePath);
@@ -360,32 +432,61 @@ namespace DancingCats.Clone.Editor
             }
             var snapshot = new Snapshot
             {
-                hadProfile = PlayerPrefs.HasKey(OriginalProgression.SaveKey), profile = PlayerPrefs.GetString(OriginalProgression.SaveKey, ""),
+                hadProfile = PlayerPrefs.HasKey(PlayerJourney.SaveKey), profile = PlayerPrefs.GetString(PlayerJourney.SaveKey, ""),
                 hadGuide = PlayerPrefs.HasKey(GuideKey), guide = PlayerPrefs.GetInt(GuideKey, 0),
                 hadCourier = PlayerPrefs.HasKey(CourierKey), courier = PlayerPrefs.GetInt(CourierKey, 0)
             };
+            if (ReviewHero(menuSong)!=null)
+            {
+                snapshot.hadReviewPack = PlayerPrefs.HasKey(OutfitKey(menuSong,"Backpack"));
+                snapshot.reviewPack = PlayerPrefs.GetInt(OutfitKey(menuSong,"Backpack"), 0);
+                snapshot.hadReviewHat = PlayerPrefs.HasKey(OutfitKey(menuSong,"Hat"));
+                snapshot.reviewHat = PlayerPrefs.GetInt(OutfitKey(menuSong,"Hat"), 0);
+                if (SceneManager.sceneCount != 1 || SceneManager.GetActiveScene().path != scenePath)
+                    snapshot.priorScenes = EditorSceneManager.GetSceneManagerSetup().Select(s => new SavedScene
+                        { path = s.path, loaded = s.isLoaded, active = s.isActive }).ToArray();
+            }
             SessionState.SetString(Key + ".snapshot", JsonUtility.ToJson(snapshot));
             SessionState.SetString(Key + ".runId", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
             SessionState.SetString(Key + ".scenePath", scenePath);
-            SessionState.SetString(Key + ".song", LegacySongId);
+            SessionState.SetString(Key + ".song", menuSong ?? DefaultSongId);
+            SessionState.SetBool(Key + ".publicIsland", ReviewHero(menuSong)!=null);
             SessionState.SetFloat(Key + ".boundedSeconds", Mathf.Max(0, boundedSeconds));
             SessionState.SetBool(Key, true); SessionState.SetBool(Key + ".finishing", false);
             SessionState.SetString(Key + ".earlyErrors", "");
             report = new Report { runId = SessionState.GetString(Key + ".runId", "") };
             traceFrameCount = traceFrameWrite = traceContactCount = traceContactWrite = 0; traceScreenWidth = 0;
             ConfigureScope();
-            Errors.Clear(); Notes.Clear(); Images.Clear();
+            Errors.Clear(); Notes.Clear(); Images.Clear(); resultFrames=0;
             Persist();
             try
             {
-                PlayerPrefs.DeleteKey(OriginalProgression.SaveKey);
-                PlayerPrefs.SetInt(GuideKey, 1); PlayerPrefs.SetInt(CourierKey, courierIndex); PlayerPrefs.Save();
+                // The capture fixture owns the review character and their standard pack.
+                // Do not use a live store purchase to configure an art review.
+                var catalog = AssetDatabase.LoadAssetAtPath<RadioArchipelago.CourierCatalog>("Assets/RadioArchipelago/Content/CourierCatalog.asset");
+                var hero = catalog.entries[courierIndex];
+                var record = new JourneySnapshot();
+                record.ownedCosmetics.Add(hero.id);
+                int target = RadioArchipelago.UI.RadioIslandMenuPolicy.IndexOf(ReviewSongId);
+                for (int i=0; i<target; i++)
+                    record.songs.Add(new IslandResult {id=RadioArchipelago.UI.RadioIslandMenuPolicy.SongId(i),
+                        completions=1, starts=1, normalStars=3});
+                if (target>=0) record.selectedSong=ReviewSongId;
+                PlayerPrefs.SetString(PlayerJourney.SaveKey,JsonUtility.ToJson(record));
+                if (IsMenuIslandReview)
+                {
+                    PlayerPrefs.DeleteKey(ReviewPackKey);
+                    PlayerPrefs.SetInt(ReviewHatKey, 0); // Keep the hero's own silhouette visible in the recording.
+                }
+                PlayerPrefs.SetInt(GuideKey, 1);
+                PlayerPrefs.SetInt(CourierKey, RadioArchipelago.CourierSelection.HeroToken(catalog.entries[courierIndex].id));
+                PlayerPrefs.Save();
                 // Match the narrow phone recording that exposed the turn-framing bug.
                 GameViewHelper("SelectGameViewSize", new object[] { 590, 1280 });
-                EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                if (!IsMenuIslandReview || snapshot.priorScenes != null) EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
                 var sceneStage = UnityEngine.Object.FindFirstObjectByType<IslandStagePresentation>();
-                string songId = sceneStage != null && sceneStage.Definition != null && !string.IsNullOrEmpty(sceneStage.Definition.SongId)
-                    ? sceneStage.Definition.SongId : LegacySongId;
+                string songId = menuSong ?? (sceneStage != null && sceneStage.Definition != null && !string.IsNullOrEmpty(sceneStage.Definition.SongId)
+                    ? sceneStage.Definition.SongId : DefaultSongId);
                 SessionState.SetString(Key + ".song", songId);
                 report.song = songId;
                 Application.logMessageReceived -= OnLog; Application.logMessageReceived += OnLog;
@@ -411,6 +512,8 @@ namespace DancingCats.Clone.Editor
         private static void ConfigureScope()
         {
             report.coralOasisReview = IsCoralReview;
+            if (IsMenuIslandReview)
+                report.terrainEvidenceScope = "Public menu capture. This recording checks gameplay samples and tile proxies. Separate terrain reports apply to imported islands.";
             if (IsIndependentIslandReview) report.minRouteHeight = float.MaxValue;
             report.requiredTerrainCaptures = IsIndependentIslandReview ? CoralTerrainCaptureFractions.Length : TerrainCaptureClocks.Length;
             report.staticFullHold95Verified = SessionState.GetBool(Key + ".staticFullHold95Verified", false);
@@ -446,8 +549,8 @@ namespace DancingCats.Clone.Editor
                 HoldLifetimes.Clear(); HoldSamples.Clear(); HoldHandoffs.Clear(); TerrainFrames.Clear(); terrainCaptureIndex = 0;
                 BoundsSamples.Clear();
                 traceFrameCount = traceFrameWrite = traceContactCount = traceContactWrite = 0; traceScreenWidth = 0;
-                OriginalPlayController.EditorTimingObserved -= OnScoreContact;
-                OriginalPlayController.EditorTimingObserved += OnScoreContact;
+                IslandRun.EditorTimingObserved -= OnScoreContact;
+                IslandRun.EditorTimingObserved += OnScoreContact;
                 string early = SessionState.GetString(Key + ".earlyErrors", "");
                 if (!string.IsNullOrEmpty(early)) Errors.Add(early);
                 previousSettings = InputSystem.settings; reviewSettings = UnityEngine.Object.Instantiate(previousSettings);
@@ -465,10 +568,10 @@ namespace DancingCats.Clone.Editor
                 holdRideCaptured = markerCaptured = radioMidCaptured = radioLateCaptured = false;
                 faunaCaptured = cloudsCaptured = cloudBankCaptured = false;
                 groundJumpCaptured = groundLandingCaptured = groundCoinsCaptured = false;
-                departureSeen = departureEarlyCaptured = departureMidCaptured = departureLateCaptured = departureHiddenCaptured = false;
-                previousDepartureProgress = 0;
+                finishTurnCaptured = danceCaptured = burstCaptured = finalPoseCaptured = false;
+                previousCelebrationTime = 0;
                 holdBeforeCaptured = holdBoundaryCaptured = holdAfterCaptured = false;
-                step = captureIndex = 0; lastFrame = -1; readyAt = EditorApplication.timeSinceStartup + 1.5;
+                step = IsMenuIslandReview ? -1 : 0; captureIndex = 0; lastFrame = -1; readyAt = EditorApplication.timeSinceStartup + 1.5;
                 armPhase = 0;
                 deadline = EditorApplication.timeSinceStartup + 40; lastDsp = lastClock = lastWrite = 0;
                 Application.logMessageReceived -= OnLog; Application.logMessageReceived += OnLog;
@@ -502,13 +605,14 @@ namespace DancingCats.Clone.Editor
                 if (Errors.Count > 0) { Finish(false, "Runtime errors were observed."); return; }
                 if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException("Review phase " + step + ", game phase " + (game == null ? "missing" : game.Phase.ToString()));
                 if (EditorApplication.timeSinceStartup < readyAt) return;
-                if (game == null) game = UnityEngine.Object.FindAnyObjectByType<OriginalPlayController>();
+                if (game == null) game = UnityEngine.Object.FindAnyObjectByType<IslandRun>();
                 if (stage == null) stage = UnityEngine.Object.FindAnyObjectByType<IslandStagePresentation>();
                 if (game == null || stage == null || game.Presenter == null || game.Presenter.UICanvas == null) return;
                 if (started) RecordTrace();
-                if (started && game.Phase == ClonePhase.Dead) { Capture("death"); Finish(false, "The real pointer bot died; no revive or invincibility was used."); return; }
-                if (started && game.Phase == ClonePhase.Results) { Complete(); return; }
-                if (started && game.Phase == ClonePhase.Playing)
+                if (started && game.Phase == RunPhase.Dead) { Capture("death"); Finish(false, "The real pointer bot died; no revive or invincibility was used."); return; }
+                // Allow the native overlay to render before reading back the final Game View.
+                if (started && game.Phase == RunPhase.Results) { if(++resultFrames>=3) Complete(); return; }
+                if (started && game.Phase == RunPhase.Playing)
                 {
                     Observe();
                     if (report.boundedReview && step >= 11 && game.GameTime - game.Map.delayTime >= report.boundedSeconds)
@@ -516,20 +620,30 @@ namespace DancingCats.Clone.Editor
                 }
                 switch (step)
                 {
+                    case -1:
+                        var menu = game.Presenter as RadioArchipelago.UI.RadioMenuPresenter;
+                        var entry = menu?.VisibleSongs.SingleOrDefault(s => s.id == ReviewSongId);
+                        Require(entry != null && menu.SelectSong(entry.catalogId), "The review song is unavailable in the public menu.");
+                        stage = game.IslandStage;
+                        if(ReviewSongId=="RumiNeli" && SessionState.GetBool(Key+".holidayPreview",false))
+                            stage.SetWinterReviewDate(new DateTime(2026,12,25));
+                        readyAt = EditorApplication.timeSinceStartup + 1.25; // Capture the settled menu before pressing Play.
+                        step = 0; break;
                     case 0:
                         if (SessionState.GetString(Key + ".scenePath", "") == RadioArchipelago.Editor.IslandAbyssJobs.ScenePath || IsIndependentIslandReview)
                         {
                             Require(game.Selected != null && stage.Definition != null &&
-                                game.Selected.id == ReviewSongId && stage.Definition.SongId == ReviewSongId,
-                                "The current island did not automatically select its configured song before review input.");
-                            Notes.Add("Configured island song selected automatically before review input: " + game.Selected.id);
+                                game.Selected.id == ReviewSongId && (IsMenuIslandReview || stage.Definition.SongId == ReviewSongId),
+                                "The song selection before review input does not match the requested level.");
+                            Notes.Add((IsMenuIslandReview ? "Public menu selected: " : "Configured island song selected automatically: ") + game.Selected.id);
                         }
                         var song = game.Songs.FirstOrDefault(s => s.id == ReviewSongId);
                         Require(song != null, "The full target song is missing.");
-                        if (!game.Progression.IsSongUnlocked(ReviewSongId)) { game.Progression.State.unlockedSongs.Add(ReviewSongId); game.Progression.Save(); }
-                        Require(game.SelectSong(song.catalogId), "Target song could not be selected.");
+                        if (!game.Progression.CanPlaySong(ReviewSongId) && RadioArchipelago.UI.RadioIslandMenuPolicy.IndexOf(ReviewSongId)<0)
+                        { game.Progression.State.unlockedSongs.Add(ReviewSongId); game.Progression.Save(); }
+                        Require(game.Progression.CanPlaySong(ReviewSongId), "Previous island clears did not grant access.");
+                        if (!IsMenuIslandReview) Require(game.SelectSong(song.catalogId), "Target song could not be selected.");
                         IslandTouchInputProbe.Verify(game); report.touchInputVerified = true;
-                        VerifyCourierScale();
                         game.Endless = false; Capture("menu"); pressedFrame = Time.frameCount; step = 1; break;
                     case 1:
                         if (Time.frameCount <= pressedFrame + 3) return;
@@ -538,12 +652,29 @@ namespace DancingCats.Clone.Editor
                         if (Time.frameCount <= pressedFrame + 3) return;
                         Release(); step = 3; break;
                     case 3:
-                        if (game.Phase != ClonePhase.Playing) return;
+                        if (game.Phase != RunPhase.Playing) return;
                         Require(stage.IsActiveFor(ReviewSongId) && stage.Route != null && stage.Camera != null, "Pilot island presentation is inactive.");
+                        VerifyCourierScale();
                         Require(game.Music != null && game.Music.clip != null, "Actual song AudioSource is missing.");
                         report.songSeconds = game.Music.clip.length;
                         report.songAudioResource = game.Selected.audioResource; report.reviewMapId = game.Map.id;
+                        if (stage.Definition.Chart)
+                        {
+                            using var hash=System.Security.Cryptography.SHA256.Create();
+                            report.chartSha256=BitConverter.ToString(hash.ComputeHash(stage.Definition.Chart.bytes))
+                                .Replace("-","").ToLowerInvariant();
+                        }
                         report.recordingSamples = game.Music.clip.samples; report.recordingFrequency = game.Music.clip.frequency;
+                        report.initialWallet = game.Progression.Gold;
+                        if (ReviewSongId=="RumiNeli")
+                        {
+                            DateTime localDay = SessionState.GetBool(Key+".holidayPreview",false) ?
+                                new DateTime(2026,12,25) : DateTime.Today;
+                            report.winterDate = localDay.ToString("yyyy-MM-dd");
+                            Require(stage.WinterEncounters == (IslandStagePresentation.HolidayGuestsToday(localDay) ? 11 : 0),
+                                "Winter visitors did not respect local date at entry.");
+                        }
+                        report.winterGuestFrames = new int[stage.WinterEncounters];
                         Require(game.Selected.id == ReviewSongId && game.Map.id == ReviewSongId && game.Map.audio != null &&
                             game.Music.clip == game.Selected.LoadAudio() && report.songSeconds > 0 && report.recordingFrequency > 0 &&
                             Math.Abs(report.songSeconds - game.Selected.audioLengthSeconds) < .01 &&
@@ -569,7 +700,7 @@ namespace DancingCats.Clone.Editor
                             Require(report.uniformRoundTiles && Mathf.Abs(report.normalRoundRadius - .65f) < .001f,
                                 "This independent island requires full-size .65m ordinary landing supports throughout native playback.");
                         report.cameraLateralFollow = stage.Definition.CameraLateralFollow;
-                        report.fullTravelWidth = 2 * NativeRhythmRules.HorizontalLimit * report.lateralScale;
+                        report.fullTravelWidth = 2 * JumpPhysics.HorizontalLimit * report.lateralScale;
                         report.fullRangePlatformThreshold = Mathf.Max(0, stage.Definition.LateralLimit * report.lateralScale - .01f);
                         ReadTriangleClearanceReport();
                         fixedCameraFieldOfView = stage.Camera.fieldOfView;
@@ -587,10 +718,19 @@ namespace DancingCats.Clone.Editor
                                 if (holdEnd - tile.initialZ >= 5) report.requiredLongHolds++;
                             }
                             if (tile.element.id == 4) report.requiredGlides++;
+                            if (tile.GlideStars != null) report.glideStarsOffered += tile.GlideStars.Count;
                             if (tile.element.id == 5) report.requiredCollectibleMarkers++;
                             if (tile.element.id == 1) report.requiredBigJumps++;
                             if (tile.element.updateType == 3) report.requiredMovingTiles++;
                         }
+                        // The pause probe releases the pointer for several frames.
+                        // Let the player finish steering through any optional stars
+                        // first, then test the same pause and resume behaviour.
+                        pauseTestAt = game.Map.delayTime + 8;
+                        foreach (var tile in game.Tiles)
+                            if (tile.GlideStars != null && tile.element.gameTime <= pauseTestAt + .15 &&
+                                tile.segment.endGameTime >= pauseTestAt - .1)
+                                pauseTestAt = tile.segment.endGameTime + .12;
                         var playablePhrases = PcmPlayablePhraseGrouping.ReadReport(game.Map);
                         if (playablePhrases != null)
                         {
@@ -599,6 +739,23 @@ namespace DancingCats.Clone.Editor
                                 "The native track does not expose every preserved measured scoring event exactly once.");
                         }
                         started = true; startedDsp = AudioSettings.dspTime;
+                        if (IsMenuIslandReview)
+                        {
+                            var rig = stage.GetComponentInChildren<RadioArchipelago.CourierWardrobeRig>(true);
+                            report.courierId = rig?.name;
+                            report.equippedBackpack = rig?.Equipped(RadioArchipelago.CourierEquipmentKind.Backpack)?.name;
+                            var heroes = AssetDatabase.LoadAssetAtPath<RadioArchipelago.CourierCatalog>("Assets/RadioArchipelago/Content/CourierCatalog.asset");
+                            var hero = heroes.entries.Single(e=>e.id==ReviewHero(ReviewSongId));
+                            Require(report.courierId == hero.id && report.equippedBackpack == "Equipped_"+hero.defaultBackpackId,
+                                "The requested hero and standard backpack are not on the active island.");
+                        }
+                        if (IsMenuIslandReview || File.Exists("Library/IslandArtReview/record-landscape.request"))
+                        {
+                            report.frameRate = 24;
+                            report.frameFolder = "Library/IslandArtReview/live/" + ReviewSongId + "/" + report.runId;
+                            Directory.CreateDirectory(report.frameFolder);
+                            game.StartCoroutine(RecordFullSong());
+                        }
                         previousChart = game.Actor.position; previousWorld = stage.WorldActorPosition;
                         previousLap = Lap(previousChart.z); previousYaw = stage.Camera.transform.eulerAngles.y;
                         deadline = EditorApplication.timeSinceStartup + (report.boundedReview ? report.boundedSeconds + 25 : report.songSeconds + 45);
@@ -608,27 +765,27 @@ namespace DancingCats.Clone.Editor
                         step = 5; break;
                     case 5:
                         Bot();
-                        if (game.GameTime < game.Map.delayTime + 8 || game.WinSequence) return;
+                        if (game.GameTime < pauseTestAt || game.WinSequence) return;
                         Release(); pressedFrame = Time.frameCount; step = 6; break;
                     case 6:
                         if (Time.frameCount <= pressedFrame + 1) return;
                         Click("PauseButton"); step = 7; break;
                     case 7:
                         if (Time.frameCount <= pressedFrame + 3) return;
-                        Release(); if (game.Phase != ClonePhase.Paused) return;
+                        Release(); if (game.Phase != RunPhase.Paused) return;
                         pauseClock = game.GameTime; pausedDsp = AudioSettings.dspTime; pauseScore = game.Score; pauseSamples = game.Music.timeSamples;
                         pauseActor = game.Actor.position; pauseWorld = stage.WorldActorPosition; pauseCamera = stage.Camera.transform.rotation;
-                        Capture("pause"); step = 8; break;
+                        step = 8; break;
                     case 8:
                         if (AudioSettings.dspTime - pausedDsp < 1) return;
-                        Require(game.Phase == ClonePhase.Paused && Math.Abs(game.GameTime - pauseClock) < .0001 && game.Score == pauseScore, "Pause did not freeze chart and score.");
+                        Require(game.Phase == RunPhase.Paused && Math.Abs(game.GameTime - pauseClock) < .0001 && game.Score == pauseScore, "Pause did not freeze chart and score.");
                         Require(!game.Music.isPlaying && game.Music.timeSamples == pauseSamples, "Pause did not freeze audio position.");
                         Require(Vector3.Distance(game.Actor.position, pauseActor) < .0001f && Vector3.Distance(stage.WorldActorPosition, pauseWorld) < .0001f && Quaternion.Angle(stage.Camera.transform.rotation, pauseCamera) < .02f, "Pause did not freeze logical/world courier and camera.");
                         report.pauseVerified = true; report.pauseDspSeconds = AudioSettings.dspTime - pausedDsp;
-                        Click("ResumeButton"); step = 9; break;
+                        Capture("pause"); Click("ResumeButton"); step = 9; break;
                     case 9:
                         if (Time.frameCount <= pressedFrame + 3) return;
-                        Release(); if (game.Phase != ClonePhase.Playing) return;
+                        Release(); if (game.Phase != RunPhase.Playing) return;
                         Require(game.GameTime >= pauseClock - .0001 && game.GameTime - pauseClock < .5, "Resume skipped the preserved chart position.");
                         lastDsp = 0; ArmPointer(); step = 10; break;
                     case 10:
@@ -652,10 +809,10 @@ namespace DancingCats.Clone.Editor
                 finishHeadingReady = false;
             }
             courierRenderers = courier.GetComponentsInChildren<Renderer>(true);
-            report.courierIndex = PlayerPrefs.GetInt(CourierKey, 0);
-            float departureScale = stage.FinishDepartureStarted ? stage.FinishDepartureVisualScale : 1;
+            var catalog = AssetDatabase.LoadAssetAtPath<RadioArchipelago.CourierCatalog>("Assets/RadioArchipelago/Content/CourierCatalog.asset");
+            report.courierIndex = RadioArchipelago.CourierSelection.IndexForSavedHero(catalog, PlayerPrefs.GetInt(CourierKey, 0));
             report.courierScale = stage.Definition.CourierScale;
-            Require(Vector3.Distance(courier.transform.localScale, Vector3.one * (stage.Definition.CourierScale * departureScale)) < .0001f,
+            Require(Vector3.Distance(courier.transform.localScale, Vector3.one * stage.Definition.CourierScale) < .0001f,
                 "The displayed courier did not receive the island scale after song preparation: " + courier.transform.localScale);
             report.courierScaleChecked = true;
         }
@@ -675,7 +832,8 @@ namespace DancingCats.Clone.Editor
                 if (stageCameraData == null) stageCameraData = stage.Camera.GetComponent<UniversalAdditionalCameraData>();
                 Require(stageCameraData != null, "The pilot camera's URP data is missing.");
                 report.postProcessingChecked = true; report.postProcessingSeen |= stageCameraData.renderPostProcessing;
-                Require(!stageCameraData.renderPostProcessing, "Post-processing remained enabled on the pilot camera.");
+                Require(stageCameraData.renderPostProcessing == game.Progression.State.settings.postProcessing,
+                    "Camera effects do not match the saved profile.");
                 VerifyCourierScale();
             }
             float frameMs = Time.unscaledDeltaTime * 1000f;
@@ -683,7 +841,15 @@ namespace DancingCats.Clone.Editor
             report.maxObservedFrameMs = Mathf.Max(report.maxObservedFrameMs, frameMs); if (frameMs > 50) report.framesOver50Ms++;
             report.coinsBound = Math.Max(report.coinsBound, stage.BoundFinishCoinCount);
             report.maxVisibleCoins = Math.Max(report.maxVisibleCoins, stage.VisibleFinishCoinCount);
-            report.coinsCollected = Math.Max(report.coinsCollected, game.CollectedCoins);
+            report.coinsCollected = Math.Max(report.coinsCollected, game.RunStarCount);
+            report.glideStarsCollected = game.RideStarCount;
+            report.finishStarsCollected = game.RunStarCount - game.RideStarCount;
+            if (stage.WinterEncounter>=0 && stage.WinterHead && stage.WinterAhead<13 && stage.WinterAhead>0)
+            {
+                var v=stage.Camera.WorldToViewportPoint(stage.WinterHead.position);
+                if (v.z>0 && v.x>.04f && v.x<.96f && v.y>.09f && v.y<.85f)
+                    report.winterGuestFrames[stage.WinterEncounter]++;
+            }
             report.unmappedCoins = Math.Max(report.unmappedCoins, stage.UnmappedFinishCoinCount);
             ObserveSignalSparks();
             report.maxLandingOverlaps = Math.Max(report.maxLandingOverlaps, stage.VisibleLandingOverlapCount);
@@ -697,15 +863,14 @@ namespace DancingCats.Clone.Editor
             float worldLateral = Vector3.Dot(stage.WorldActorPosition - frame.Position, frame.Right);
             report.minWorldLateral = Mathf.Min(report.minWorldLateral, worldLateral);
             report.maxWorldLateral = Mathf.Max(report.maxWorldLateral, worldLateral);
-            float boost = game.IslandIsInFlight ? IslandFlightElevation.Boost(game.IslandJumpDistance,
-                game.IslandJumpStart.z, chart.z, definition.JumpHeightScale) : 0;
+            float boost = game.IslandIsInFlight ? stage.JumpAdjustment(game.IslandJumpStart, game.IslandJumpDistance, chart.z) : 0;
             expected.y += boost;
             if (!game.IslandIsInFlight) expected.y += stage.VisualFinishHoverOffset;
             report.higherJumpBoost = Mathf.Max(report.higherJumpBoost, boost);
             Require(Mathf.Abs(stage.VisualJumpBoost - boost) < .001f, "The displayed higher jump boost disagrees with native flight progress.");
             if (stage.Elevation != null && game.IslandIsInFlight)
             {
-                float flight = stage.GroundFinishPath != null && stage.GroundFinishPath.IsFinalFlight(game.IslandJumpStart, game.IslandJumpDistance)
+                float flight = stage.GroundFinishPath != null && stage.GroundFinishPath.OnApproach(game.IslandJumpStart.z + game.IslandJumpDistance)
                     ? stage.GroundFinishPath.FlightSurfaceY(game.IslandJumpStart, game.IslandJumpDistance, chart.z) - definition.TileElevation
                     : IslandFlightElevation.Sample(stage.Elevation, definition.StartDistance, definition.DistanceScale,
                         game.IslandJumpStart, game.IslandJumpDistance, chart.z);
@@ -729,7 +894,7 @@ namespace DancingCats.Clone.Editor
                 if (!report.reliefSkySeen && s > 442 && s < 453) { report.reliefSkySeen = true; Capture("relief-canopy-flight"); }
                 }
             }
-            expected += stage.FinishDepartureOffset;
+            expected += stage.Celebration.Offset;
             report.maxWorldPoseError = Mathf.Max(report.maxWorldPoseError, Vector3.Distance(expected, stage.WorldActorPosition)); report.worldPoseSamples++;
             Require(report.maxWorldPoseError < .025f, "The displayed courier disagrees with the real logical route pose.");
             var projection = stage.ParticleProjection;
@@ -851,7 +1016,7 @@ namespace DancingCats.Clone.Editor
             { Capture((report.boundedReview ? "living-" : "song-") + captureTimes[captureIndex]); captureIndex++; }
         }
 
-        private static void ObservePlatformPose(OriginalTile tile)
+        private static void ObservePlatformPose(RhythmPad tile)
         {
             int id = tile.element.id;
             if (id < 0 || id > 4) return;
@@ -873,9 +1038,9 @@ namespace DancingCats.Clone.Editor
                 float rangeError = Mathf.Max(Mathf.Abs(begin - tile.initialZ), Mathf.Abs(end - originalEnd));
                 report.maxHoldBodyRangeError = Mathf.Max(report.maxHoldBodyRangeError, rangeError);
                 Require(rangeError <= .001f, "The ceramic Hold body no longer covers its complete original start/end interval.");
-                var headFrame = stage.Route.Evaluate(definition.StartDistance + begin * definition.DistanceScale);
-                var tailFrame = stage.Route.Evaluate(definition.StartDistance + end * definition.DistanceScale);
-                float startHeight = stage.Route.Evaluate(definition.StartDistance + tile.initialZ * definition.DistanceScale).Position.y;
+                var headFrame = stage.EvaluatePresentationFrame(definition.StartDistance + begin * definition.DistanceScale);
+                var tailFrame = stage.EvaluatePresentationFrame(definition.StartDistance + end * definition.DistanceScale);
+                float startHeight = stage.EvaluatePresentationFrame(definition.StartDistance + tile.initialZ * definition.DistanceScale).Position.y;
                 float headHeight = Mathf.LerpUnclamped(startHeight, tailFrame.Position.y, (begin - tile.initialZ) / Mathf.Max(.05f, end - tile.initialZ));
                 Vector3 expectedHead = headFrame.Position + headFrame.Right * (tile.element.pos.x * definition.LateralScale);
                 Vector3 expectedTail = tailFrame.Position + tailFrame.Right * (tile.element.pos.x * definition.LateralScale);
@@ -906,7 +1071,7 @@ namespace DancingCats.Clone.Editor
             RecordPlatformWidth(tile, Vector3.Dot(pivot - frame.Position, frame.Right));
         }
 
-        private static void RecordPlatformWidth(OriginalTile tile, float worldLateral)
+        private static void RecordPlatformWidth(RhythmPad tile, float worldLateral)
         {
             report.minPlatformWorldLateral = Mathf.Min(report.minPlatformWorldLateral, worldLateral);
             report.maxPlatformWorldLateral = Mathf.Max(report.maxPlatformWorldLateral, worldLateral);
@@ -915,7 +1080,7 @@ namespace DancingCats.Clone.Editor
             if (worldLateral < 0) report.fullRangeLeftPlatforms++; else report.fullRangeRightPlatforms++;
         }
 
-        private static void ObserveHoldLifetime(OriginalTile tile)
+        private static void ObserveHoldLifetime(RhythmPad tile)
         {
             if (!report.unifiedHoldTiles || tile.element == null || (tile.element.id != 2 && tile.element.id != 3)) return;
             float end = tile.segment != null ? tile.segment.endZ : tile.initialZ + tile.element.mfendPos;
@@ -982,7 +1147,7 @@ namespace DancingCats.Clone.Editor
             { Capture("hold-full-after-release"); holdAfterCaptured = true; }
         }
 
-        private static void ObserveFullHold(OriginalTile tile, float start, float end, Vector3 bodyStart, Vector3 bodyEnd, float surface, float scale)
+        private static void ObserveFullHold(RhythmPad tile, float start, float end, Vector3 bodyStart, Vector3 bodyEnd, float surface, float scale)
         {
             Require(stage.TryGetHoldSupportRange(tile, out float originalStart, out float originalEnd, out float capRadius),
                 "The full Hold support range is unavailable.");
@@ -1044,7 +1209,7 @@ namespace DancingCats.Clone.Editor
             if (game.GameTime < requested) return;
             terrainCaptureIndex++;
             string label = "terrain-review-clock-" + requested.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-            OriginalTile next = null;
+            RhythmPad next = null;
             foreach (var tile in game.Tiles)
                 if (!tile.consumed && tile.initialZ > game.Actor.position.z && (next == null || tile.initialZ < next.initialZ)) next = tile;
             float localFinishZ = NativeLocalFinishZ != null ? (float)NativeLocalFinishZ.GetValue(game) : 0;
@@ -1087,7 +1252,7 @@ namespace DancingCats.Clone.Editor
             frame.proxyReflectionAvailable = proxies != null && ProxyRenderer != null;
             var samples = new List<TerrainProxyEvidence>(9);
             int beginSource = frame.chartClock < 30 ? 60 : 146, endSource = frame.chartClock < 30 ? 68 : 151;
-            IEnumerable<OriginalTile> sources = IsIndependentIslandReview
+            IEnumerable<RhythmPad> sources = IsIndependentIslandReview
                 ? game.Tiles.Where(tile => tile.element != null).OrderBy(tile => Mathf.Abs(tile.initialZ - game.Actor.position.z)).Take(12)
                 : game.Tiles;
             foreach (var tile in sources)
@@ -1142,6 +1307,7 @@ namespace DancingCats.Clone.Editor
 
         private static void ReadTriangleClearanceReport()
         {
+            if (IsMenuIslandReview) return; // The Emerald scene's imported mesh is not the selected procedural island.
             if (!IsIndependentIslandReview && report.scene != RadioArchipelago.Editor.IslandAbyssJobs.ScenePath) return;
             report.terrainClearanceReport = IsAmberReview ? RadioArchipelago.Editor.AmberWindsIslandJobs.TerrainReportPath : IsMoonReview ? RadioArchipelago.Editor.MoonResonanceIslandJobs.TerrainReportPath : IsCoralReview ? RadioArchipelago.Editor.CoralOasisIslandJobs.TerrainReportPath :
                 "Library/RadioArchipelago/TerrainClearance/terrain-clearance-baseline.json";
@@ -1216,7 +1382,7 @@ namespace DancingCats.Clone.Editor
             Require(stage.BoundFinishCoinCount == 60 && stage.BoundSignalSparkCount == stage.BoundFinishCoinCount,
                 "The selected Signal Spark currency did not replace all 60 native finish-coin views.");
             Require(stage.VisibleConsumedSignalSparkCount == 0, "A collected native coin still has a visible Signal Spark.");
-            if (game.CollectedCoins > 0) report.signalSparkDisappearanceSamples++;
+            if (game.RunStarCount > game.RideStarCount) report.signalSparkDisappearanceSamples++;
             if (stage.VisibleSignalSparkCount > 0)
             {
                 report.signalSparksSeen = true;
@@ -1258,9 +1424,9 @@ namespace DancingCats.Clone.Editor
             if (!report.groundLandingSeen)
             {
                 report.groundLandingSeen = true; report.groundLandingClock = game.GameTime;
-                report.coinsAtGroundLanding = game.CollectedCoins;
+                report.coinsAtGroundLanding = game.RunStarCount;
             }
-            report.coinsCollectedOnGround = Math.Max(report.coinsCollectedOnGround, game.CollectedCoins - report.coinsAtGroundLanding);
+            report.coinsCollectedOnGround = Math.Max(report.coinsCollectedOnGround, game.RunStarCount - report.coinsAtGroundLanding);
             // The ordinary fixed camera is now near the first few pickups.
             // Capture the selected currency without changing input or framing.
             if (report.signalSparkCurrencySelected && !report.signalSparkLineCaptured &&
@@ -1277,13 +1443,13 @@ namespace DancingCats.Clone.Editor
                 if (!groundCoinsCaptured && z > path.LandingChartZ + 3)
                 { Capture("grounded-finish-coins"); groundCoinsCaptured = true; }
             }
-            if (stage.FinishDepartureStarted)
+            if (stage.Celebration.Started)
             {
-                ObserveFinishDeparture();
+                ObserveCelebration();
                 return;
             }
-            Require(finishMotion != null && finishMotion.IsFinishHover && finishVisual != null,
-                "The actual native final contact did not start the forward hovering collection pose.");
+            Require(finishMotion != null && finishMotion.IsFinishRun && finishVisual != null,
+                "The actual native final contact did not start the forward running pose.");
             report.finishHoverHeight = stage.VisualFinishHoverOffset;
             float heading = finishVisual.localEulerAngles.y;
             if (finishHeadingReady) report.finishRotationDegrees += Mathf.DeltaAngle(previousFinishHeading, heading);
@@ -1299,9 +1465,9 @@ namespace DancingCats.Clone.Editor
             }
             // Sample the actual skinned feet after the final touchdown squash.
             if (game.GameTime - report.groundLandingClock < .6) return;
-            float originError = Mathf.Abs(stage.WorldActorPosition.y - path.GroundHeight - NativeRhythmRules.GroundOffset - IslandGroundFinishPath.CourierHoverHeight);
+            float originError = Mathf.Abs(stage.WorldActorPosition.y - path.GroundHeight - JumpPhysics.GroundOffset - IslandGroundFinishPath.CourierHoverHeight);
             report.maxGroundActorError = Mathf.Max(report.maxGroundActorError, originError);
-            Require(originError < .025f, "The hovering courier origin disagrees with the intended meadow clearance.");
+            Require(originError < .025f, "The running courier origin disagrees with the intended meadow clearance.");
             if (Time.frameCount % 6 != 0) return;
             float feet = float.PositiveInfinity;
             foreach (var renderer in courierRenderers)
@@ -1315,73 +1481,92 @@ namespace DancingCats.Clone.Editor
             float clearance = feet - path.GroundHeight;
             report.minGroundFootClearance = Mathf.Min(report.minGroundFootClearance, clearance);
             report.maxGroundFootClearance = Mathf.Max(report.maxGroundFootClearance, clearance); report.groundFootSamples++;
-            Require(clearance >= .25f && clearance <= .65f, "The courier's actual foot geometry must hover clearly above the flower meadow.");
+            Require(clearance >= -.055f && clearance <= .12f, "The courier's actual foot geometry must meet the island ground during collection.");
             if (!groundLandingCaptured) { Capture("landed-on-finish-ground"); groundLandingCaptured = true; }
         }
 
-        private static void ObserveFinishDeparture()
+        private static void ObserveCelebration()
         {
-            report.departureStarted = true;
-            report.departureAfterNativeWin |= game.WinSequence;
-            Require(game.WinSequence && stage.FinishDepartureStartCount == 1,
-                "Departure must start exactly once, following the real native final trigger.");
-            report.departureCollectedCoinsAtStart = stage.FinishDepartureCollectedCoinsAtStart;
-            Require(report.departureCollectedCoinsAtStart >= 20 && game.CollectedCoins == report.departureCollectedCoinsAtStart,
-                "The full reward line must have been collected before the courier departs; departure cannot alter rewards.");
-            if (!departureSeen)
+            var c = stage.Celebration;
+            Require(game.WinSequence && c.Elapsed >= previousCelebrationTime && c.Elapsed <= IslandFinishCelebration.Duration,
+                "The celebration must follow the native finish once without restarting.");
+            previousCelebrationTime = c.Elapsed;
+            report.celebrationSamples++;
+            report.celebrationCoins = c.CollectedCoinsAtStart;
+            Require(c.CollectedCoinsAtStart >= 20 && c.CollectedCoinsAtStart == game.RunStarCount,
+                "The final dance must leave the collected rewards intact.");
+            Require(finishMotion != null && finishMotion.gameObject.activeInHierarchy && finishMotion.IsMenuDance &&
+                Array.Exists(courierRenderers, DrawableCourier), "Missing visible dancing courier.");
+            var center = stage.WorldActorPosition + Vector3.up*.62f;
+            var camera = stage.Camera;
+            Vector3 viewport = camera.WorldToViewportPoint(center);
+            if (!finishTurnCaptured && c.Turn > .24f && c.Turn < .9f)
             {
-                departureSeen = true;
-                departureCameraStart = stage.Camera.transform.position;
-                departureCameraStartRotation = stage.Camera.transform.rotation;
+                float turn = Vector3.Angle(stage.GroundFinishPath.LandingFrame.Tangent,finishMotion.transform.forward);
+                Require(turn > 25 && turn < 174,"Missing intermediate yaw while turning toward the camera.");
+                report.turnSeen = finishTurnCaptured = true;
+                Capture("finish-turn");
             }
-            float progress = stage.FinishDepartureProgress;
-            Require(progress >= previousDepartureProgress && progress <= 1, "Departure progress must be finite, monotone and bounded.");
-            previousDepartureProgress = progress;
-            report.departureSamples++;
-            report.maxDepartureCameraPositionError = Mathf.Max(report.maxDepartureCameraPositionError,
-                Vector3.Distance(departureCameraStart, stage.Camera.transform.position));
-            report.maxDepartureCameraRotationError = Mathf.Max(report.maxDepartureCameraRotationError,
-                Quaternion.Angle(departureCameraStartRotation, stage.Camera.transform.rotation));
-            Require(report.maxDepartureCameraPositionError < .002f && report.maxDepartureCameraRotationError < .02f,
-                "The final camera must remain still while the courier flies into the distance.");
-            Vector3 travel = stage.WorldActorPosition - stage.FinishDepartureStartPosition;
-            Vector3 forward = stage.GroundFinishPath.LandingFrame.Tangent; forward.y = 0; forward.Normalize();
-            report.maxDepartureRise = Mathf.Max(report.maxDepartureRise, travel.y);
-            report.maxDepartureForward = Mathf.Max(report.maxDepartureForward, Vector3.Dot(travel, forward));
-            report.minimumDepartureScale = Mathf.Min(report.minimumDepartureScale, stage.FinishDepartureVisualScale);
-            if (!departureEarlyCaptured && progress >= .08f)
-            { departureEarlyCaptured = true; Capture("finish-departure-leap"); }
-            if (!departureMidCaptured && progress >= .45f)
-            { departureMidCaptured = true; Capture("finish-departure-distance"); }
-            if (!departureLateCaptured && progress >= .85f)
-            { departureLateCaptured = true; Capture("finish-departure-far"); }
-            if (!stage.FinishDepartureComplete)
-                Require(!stage.FinishDepartureCourierHidden, "The courier must remain visible during its final flight.");
-            else
+            if (c.Elapsed < IslandFinishCelebration.CameraSeconds) return;
+            Vector3 towardCamera = Vector3.ProjectOnPlane(camera.transform.position-center,Vector3.up).normalized;
+            float facing = Vector3.Dot(finishMotion.transform.forward,towardCamera);
+            report.minDanceFacingDot = Mathf.Min(report.minDanceFacingDot,facing);
+            report.maxDanceCenterError = Mathf.Max(report.maxDanceCenterError,Mathf.Abs(viewport.x-.5f));
+            Require(facing > .98f && report.maxDanceCenterError < .025f && viewport.y > .18f && viewport.y < .68f,
+                "The dancing courier must remain centered and face the viewer.");
+            report.centeredDanceFrames++;
+            var pose = finishMotion.ReadEditorTimingPose();
+            if (pose.leftFootLift > pose.rightFootLift+.025f) report.leftSteps++;
+            if (pose.rightFootLift > pose.leftFootLift+.025f) report.rightSteps++;
+            if (report.centeredDanceFrames % 8 == 1)
             {
-                report.departureComplete = true;
-                report.departureCourierHidden |= stage.FinishDepartureCourierHidden;
-                int visibleRenderers = 0;
-                foreach (var renderer in courierRenderers) if (DrawableCourier(renderer)) visibleRenderers++;
-                Require(stage.FinishDepartureCourierHidden && visibleRenderers == 0,
-                    "The complete courier must disappear after the flight and before results.");
-                report.departureHiddenFrames++;
-                if (!departureHiddenCaptured)
-                { departureHiddenCaptured = true; Capture("finish-departure-disappeared"); }
+                float sole = float.PositiveInfinity;
+                foreach (var renderer in courierRenderers)
+                {
+                    if (!DrawableCourier(renderer)) continue;
+                    ReadGeometryVertices(renderer);
+                    for (int i = 0; i<GeometryVertices.Count; i++)
+                        sole = Mathf.Min(sole,renderer.transform.TransformPoint(GeometryVertices[i]).y);
+                }
+                float above = sole-stage.GroundFinishPath.GroundHeight;
+                report.lowestDanceSole = Mathf.Min(above, report.lowestDanceSole);
+                report.highestDanceSole = Mathf.Max(above, report.highestDanceSole);
+                Require(Mathf.Abs(above)<.095f, "Dance lost foot contact with the finish meadow: "+above);
+            }
+            if (!danceCaptured)
+            {
+                report.danceSeen = danceCaptured = true;
+                Capture("finish-dance");
+            }
+            if (c.FireworksVisible)
+            {
+                var point = camera.WorldToViewportPoint(c.FireworksCenter);
+                Require(point.z>viewport.z && point.y>.4f && point.y<.92f, "Fireworks must be visible behind the courier.");
+                report.visibleFireworkFrames++;
+                report.maxVisibleBursts = Math.Max(report.maxVisibleBursts,c.BurstCount);
+                if (!burstCaptured && c.BurstCount >= 2 && c.Elapsed > 1.36f)
+                {
+                    report.fireworksSeen = burstCaptured = true;
+                    Capture("finish-fireworks");
+                }
+            }
+            if (!finalPoseCaptured && c.Elapsed > IslandFinishCelebration.Duration-.4f)
+            {
+                report.finalPoseSeen = finalPoseCaptured = true;
+                Capture("finish-pose");
             }
         }
 
         private static void ObserveCamera()
         {
             var camera = stage.Camera;
-            if (stage.CameraUsesFixedRig)
+            if (!stage.Celebration.Started && stage.CameraUsesFixedRig)
             {
                 var definition = stage.Definition;
                 var anchorFrame = stage.EvaluatePresentationFrame(definition.StartDistance + game.Actor.position.z * definition.DistanceScale);
                 Vector3 expectedAnchor = anchorFrame.Position + anchorFrame.Right *
                     (game.Actor.position.x * definition.LateralScale * definition.CameraLateralFollow);
-                if (!stage.FinishDepartureStarted)
-                    report.maxCameraRigAnchorError = Mathf.Max(report.maxCameraRigAnchorError,
+                report.maxCameraRigAnchorError = Mathf.Max(report.maxCameraRigAnchorError,
                         Vector3.Distance(stage.CameraRigAnchor, expectedAnchor));
                 float expectedRadius = Mathf.Sqrt(stage.Definition.CameraBackDistance * stage.Definition.CameraBackDistance +
                     stage.Definition.CameraHeight * stage.Definition.CameraHeight);
@@ -1397,7 +1582,7 @@ namespace DancingCats.Clone.Editor
                     Quaternion.Angle(camera.transform.rotation, (Quaternion)CameraHeading.GetValue(stage)));
                 report.cameraRigSamples++;
             }
-            else if (previousCameraFrame == Time.frameCount - 1 && report.observedFrames > 20)
+            else if (!stage.Celebration.Started && previousCameraFrame == Time.frameCount - 1 && report.observedFrames > 20)
             {
                 float blend = 1 - Mathf.Exp(-stage.Definition.CameraSmoothing * Time.unscaledDeltaTime);
                 Vector3 target = (Vector3)CameraTarget.GetValue(stage);
@@ -1413,7 +1598,7 @@ namespace DancingCats.Clone.Editor
             Vector3 actor = camera.WorldToViewportPoint(stage.WorldActorPosition + Vector3.up * .65f);
             report.minActorViewportX = Mathf.Min(report.minActorViewportX, actor.x);
             report.maxActorViewportX = Mathf.Max(report.maxActorViewportX, actor.x);
-            if (!stage.FinishDepartureCourierHidden && (actor.z <= 0 || actor.x < .04f || actor.x > .96f || actor.y < .04f || actor.y > .9f))
+            if (actor.z <= 0 || actor.x < .04f || actor.x > .96f || actor.y < .04f || actor.y > .9f)
             {
                 if (report.actorOffscreenFrames++ == 0) Capture("actor-out-of-frame");
             }
@@ -1431,7 +1616,7 @@ namespace DancingCats.Clone.Editor
                     clipped |= Outside(camera, bounds.center + Vector3.Scale(bounds.extents,
                         new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1)));
             if (clipped) CheckSuspectCourierBounds(camera, bounds);
-            OriginalTile next = null;
+            RhythmPad next = null;
             float z = game.Actor.position.z, nearest = float.PositiveInfinity;
             foreach (var tile in game.Tiles)
             {
@@ -1549,22 +1734,37 @@ namespace DancingCats.Clone.Editor
 
         private static void Bot()
         {
-            if (game.Phase != ClonePhase.Playing || game.WinSequence) return;
-            float target = 0;
-            if (game.Support != null && game.Support.element.id != 4) target = game.Support.CenterX;
+            if (game.Phase != RunPhase.Playing || game.WinSequence) return;
+            float z=game.Actor.position.z, target=0;
+            if(game.Support && game.Support.element.id==4 && game.Support.segment!=null)
+            {
+                // Drag the carrier with the same filtered pointer as a player.
+                // Aim a few frames ahead to compensate for the controller damping.
+                var points=game.Support.segment.path;
+                float lookahead=z+game.Map.forwardSpeed*.078f;
+                target=points[points.Length-1].x;
+                for(int i=1;i<points.Length;i++)
+                {
+                    if(lookahead>points[i].z) continue;
+                    target=Mathf.Lerp(points[i-1].x,points[i].x,
+                        Mathf.InverseLerp(points[i-1].z,points[i].z,lookahead));
+                    break;
+                }
+            }
+            else if(game.Support) target=game.Support.CenterX;
             else
             {
-                float nearest = float.PositiveInfinity, z = game.Actor.position.z;
-                foreach (var tile in game.Tiles)
-                    if (!tile.consumed && tile.element.id != 7 && tile.element.id != 8 && tile.initialZ > z - .1f && tile.initialZ < nearest)
-                    { nearest = tile.initialZ; target = tile.CenterX; }
+                float nearest=float.PositiveInfinity;
+                foreach(var tile in game.Tiles)
+                    if(!tile.consumed && tile.element.id!=7 && tile.element.id!=8 && tile.initialZ>z-.1f && tile.initialZ<nearest)
+                    { nearest=tile.initialZ; target=tile.ContactPosition.x; }
             }
             Hold(target);
         }
 
         private static void RecordTrace()
         {
-            OriginalTile target = game.Support != null && game.Support.element.id != 4 ? game.Support : null;
+            RhythmPad target = game.Support != null && game.Support.element.id != 4 ? game.Support : null;
             if (target == null)
             {
                 float nearest = float.PositiveInfinity, z = game.Actor.position.z;
@@ -1572,7 +1772,7 @@ namespace DancingCats.Clone.Editor
                     if (!tile.consumed && tile.element.id != 7 && tile.element.id != 8 && tile.initialZ > z - .1f && tile.initialZ < nearest)
                     { nearest = tile.initialZ; target = tile; }
             }
-            var lastLanding = NativeLastLanding != null ? NativeLastLanding.GetValue(game) as OriginalTile : null;
+            var lastLanding = NativeLastLanding != null ? NativeLastLanding.GetValue(game) as RhythmPad : null;
             Vector2 position = pointer != null && pointer.added ? pointer.position.ReadValue() : Vector2.zero;
             traceScreenWidth = Screen.width;
             var sample = new TraceFrame
@@ -1594,7 +1794,7 @@ namespace DancingCats.Clone.Editor
                 nextTargetAhead = target != null ? target.initialZ - game.Actor.position.z : 0,
                 pointer = position, pointerHeld = pointer != null && pointer.added && pointer.leftButton.isPressed,
                 qaDragOrigin = dragOrigin,
-                qaMappedTargetX = dragOrigin + (position.x - Screen.width * .5f) * 6.6f / Mathf.Max(1, Screen.width),
+                qaMappedTargetX = dragOrigin + (position.x - Screen.width * .5f) * JumpPhysics.DragWorldRange / Mathf.Max(1, Screen.width),
                 nativeDestinationX = NativeDestination != null ? (float)NativeDestination.GetValue(game) : 0,
                 nativePointerOrigin = NativePointerOrigin != null ? (float)NativePointerOrigin.GetValue(game) : 0,
                 nativeDragOrigin = NativeDragOrigin != null ? (float)NativeDragOrigin.GetValue(game) : 0,
@@ -1606,16 +1806,19 @@ namespace DancingCats.Clone.Editor
             traceFrameCount = Math.Min(traceFrameCount + 1, TraceFrames.Length);
         }
 
-        private static void OnScoreContact(OriginalPlayController.EditorTimingSample observed)
+        private static void OnScoreContact(IslandRun.EditorTimingSample observed)
         {
             if (observed.game != game || observed.stage != "score-contact" || observed.tile == null) return;
-            OriginalTile tile = observed.tile;
+            RhythmPad tile = observed.tile;
             if (ScoredContacts.Add(tile)) report.scoredScoreContacts = ScoredContacts.Count;
             if (tile.element.id == 9 && ScoredHoldPoints.Add(tile)) report.scoredHoldPoints = ScoredHoldPoints.Count;
             TraceContacts[traceContactWrite] = new TraceContact
             {
                 frame = observed.frame, reviewStep = step, scoreBefore = game.Score, sourceIndex = tile.element.sourceIndex,
                 id = tile.element.id, updateType = tile.element.updateType, chartClock = observed.gameTime, dspTime = observed.dspTime,
+                nominalGameTime=tile.element.gameTime, dspStart=observed.dspStart, clockOffset=observed.clockOffset,
+                effectiveDelay=observed.effectiveDelay, rate=observed.rate, userDelay=observed.userDelay, lapOffset=observed.lapOffset,
+                musicSamples=observed.musicSamples, musicFrequency=observed.musicFrequency,
                 currentX = tile.CenterX, contact = tile.ContactPosition, actor = observed.actorPosition, jumpStart = observed.jumpBegin
             };
             traceContactWrite = (traceContactWrite + 1) % TraceContacts.Length;
@@ -1630,6 +1833,8 @@ namespace DancingCats.Clone.Editor
             var trace = new TraceReport
             {
                 runId = report.runId, screenWidth = traceScreenWidth,
+                songId=report.song, sampleRate=report.recordingFrequency, eventCount=report.requiredScoreContacts,
+                chartSha256=report.chartSha256,
                 nativeBindingsComplete = NativeDestination != null && NativePointerOrigin != null && NativeDragOrigin != null &&
                     NativeDragging != null && NativeLastLanding != null,
                 frames = CopyTraceRing(TraceFrames, traceFrameCount, traceFrameWrite),
@@ -1648,7 +1853,7 @@ namespace DancingCats.Clone.Editor
 
         private static void ArmPointer()
         {
-            // ReadPointer latches its origin only on a sampled up-to-down edge.
+            // ReadSteering latches its origin only on a sampled up-to-down edge.
             // Keep UP across a real controller Update before centering DOWN.
             Release(); armPhase = 1; armFrame = pressedFrame = Time.frameCount;
         }
@@ -1677,7 +1882,25 @@ namespace DancingCats.Clone.Editor
             armPhase = 0;
             return true;
         }
-        private static void Hold(float x) => Send(new Vector2(Screen.width * .5f + (x - dragOrigin) * Screen.width / 6.6f, Screen.height * .28f), true);
+        private static void Hold(float x)
+        {
+            // The input controller can rebase a drag after a release or at
+            // the screen limits. A bot using the original touch-down forever
+            // would then steer every later jump by the same wrong offset.
+            // Observe the active origin. Only send a mouse event, never set
+            // the controller's destination or change the physical limits.
+            float half=Screen.width * .5f;
+            if (!(bool)NativeDragging.GetValue(game))
+            {
+                Send(new Vector2(half,Screen.height*.28f),true);
+                return;
+            }
+            float pointerStart=(float)NativePointerOrigin.GetValue(game);
+            float laneStart=(float)NativeDragOrigin.GetValue(game);
+            dragOrigin=laneStart+(half-pointerStart)*JumpPhysics.DragWorldRange/Screen.width;
+            float aim=half+(x-dragOrigin)*Screen.width/JumpPhysics.DragWorldRange;
+            Send(new Vector2(Mathf.Clamp(aim,0,Screen.width-1),Screen.height*.28f),true);
+        }
         private static void Release() { if (pointer != null && pointer.added) Send(pointer.position.ReadValue(), false); }
         private static void Send(Vector2 position, bool held)
         {
@@ -1696,6 +1919,121 @@ namespace DancingCats.Clone.Editor
             var canvas = button.GetComponentInParent<Canvas>();
             var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
             Send(RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center)), true); pressedFrame = Time.frameCount;
+        }
+
+        // Observe the actual mount after LateUpdate. Measuring in the body's
+        // parent frame excludes route bends, camera motion and the island grade.
+        sealed class WingTurnProbe
+        {
+            readonly RadioArchipelago.CourierMotion motion;
+            readonly float[] phases = { .13f, .30f, .47f, .69f };
+            readonly int[] frames = new int[4];
+            readonly float[] errors = new float[4];
+            Vector3 takeoff;
+            float previous, sweep, best;
+            bool tracking;
+
+            public WingTurnProbe(RadioArchipelago.CourierMotion motion) => this.motion = motion;
+
+            public void Observe(int tick)
+            {
+                if (!stage.AngelWingsVisible)
+                {
+                    if (motion && motion.IsAirTurn && game.IslandIsInFlight && !game.WinSequence &&
+                        game.JumpPercent > .1f && game.JumpPercent < .9f) report.invalidWingPoses++;
+                    return;
+                }
+                var mount = stage.EditorAngelWingMount;
+                var pivot = motion ? motion.EditorVisualPivot : null;
+                var socket = stage.EditorAngelWingSocket;
+                if (!mount || !pivot || !pivot.parent || !motion.IsAirTurn || socket.z >= 0)
+                {
+                    report.invalidWingPoses++;
+                    return;
+                }
+                float distance = Vector3.Distance(mount.position, pivot.TransformPoint(socket));
+                float angle = Quaternion.Angle(mount.rotation.normalized, pivot.rotation.normalized);
+                report.wingPoseSamples++;
+                report.maxWingSocketError = Mathf.Max(report.maxWingSocketError, distance);
+                report.maxWingAngleError = Mathf.Max(report.maxWingAngleError, angle);
+                if (!float.IsFinite(distance) || !float.IsFinite(angle) || distance >= .001f || angle >= .1f)
+                    report.invalidWingPoses++;
+
+                var local = Quaternion.Inverse(pivot.parent.rotation * motion.EditorVisualRestRotation) * mount.forward;
+                float yaw = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+                if (!tracking || !takeoff.Equals(game.IslandJumpStart))
+                {
+                    tracking = true;
+                    takeoff = game.IslandJumpStart;
+                    sweep = 0;
+                    previous = yaw;
+                    for (int i=0; i<phases.Length; ++i) { frames[i]=-1; errors[i]=.085f; }
+                }
+                sweep += Mathf.DeltaAngle(previous,yaw);
+                previous = yaw;
+                report.maxWingSweepDegrees = Mathf.Max(report.maxWingSweepDegrees, Mathf.Abs(sweep));
+                report.maxWingTurnFraction = report.maxWingSweepDegrees/360f;
+                // Only retain ticks that will be written as JPEGs, from one
+                // single jump with the back, sides and face visible in turn.
+                if (tick <= report.lastFrame || tick < 0) return;
+                for (int i=0; i<phases.Length; ++i)
+                {
+                    float difference = Mathf.Abs(game.JumpPercent-phases[i]);
+                    if (difference < errors[i]) { frames[i]=tick; errors[i]=difference; }
+                }
+                if (frames[0]<0 || frames[1]<0 || frames[2]<0 || frames[3]<0 || Mathf.Abs(sweep)<=best) return;
+                best = Mathf.Abs(sweep);
+                Array.Copy(frames,report.wingTurnFrames,frames.Length);
+            }
+        }
+
+        private static System.Collections.IEnumerator RecordFullSong()
+        {
+            // DSP controls the run. JPEG numbers are audio ticks, so a rendering hitch never shifts later frames.
+            var end = new WaitForEndOfFrame();
+            double wonAt = -1;
+            var wingTurn = new WingTurnProbe(stage.GetComponentInChildren<RadioArchipelago.CourierMotion>(true));
+            while (game != null && !SessionState.GetBool(Key + ".finishing", false))
+            {
+                yield return end;
+                if (game == null || game.Phase != RunPhase.Playing) continue;
+                double seconds = game.GameTime - game.Map.delayTime;
+                if (game.WinSequence)
+                {
+                    // The chart clock stops at the sensor. Continue through the victory dance.
+                    if (wonAt < 0) wonAt = Time.unscaledTimeAsDouble;
+                    seconds += Time.unscaledTimeAsDouble - wonAt;
+                }
+                int tick = (int)Math.Round(seconds * report.frameRate);
+                report.maxMultiplier=Math.Max(report.maxMultiplier,game.ScoreMultiplier);
+                if (game.VoicePlayCount>report.voiceClips.Count && game.ReviewVoiceSource && game.ReviewVoiceSource.clip)
+                {
+                    report.voiceClips.Add(game.ReviewVoiceSource.clip.name);
+                    report.voiceSeconds.Add((float)seconds);
+                    report.voiceClock.Add(game.VoiceClock);
+                }
+                wingTurn.Observe(tick);
+                if (stage.AngelWingsVisible)
+                {
+                    if (report.wingFrames++==0) report.firstWingFrame=tick;
+                    if (!game.IslandIsInFlight || game.WinSequence || game.JumpPercent>=1f) report.wingGroundFrames++;
+                    report.minWingStroke=Mathf.Min(report.minWingStroke,stage.AngelWingStroke);
+                    report.maxWingStroke=Mathf.Max(report.maxWingStroke,stage.AngelWingStroke);
+                }
+                if (tick <= report.lastFrame) continue;
+                Texture2D image = null;
+                try
+                {
+                    image = ScreenCapture.CaptureScreenshotAsTexture();
+                    Require(image != null && image.width == 590 && image.height == 1280, "Island recording lost its portrait Game View.");
+                    File.WriteAllBytes(Path.Combine(report.frameFolder, tick.ToString("D5") + ".jpg"), image.EncodeToJPG(90));
+                    if (report.capturedFrames++ == 0) report.firstFrame = tick;
+                    else report.largestFrameGap = Math.Max(report.largestFrameGap, tick - report.lastFrame - 1);
+                    report.lastFrame = tick;
+                }
+                catch (Exception error) { Errors.Add("Frame " + tick + ": " + error); yield break; }
+                finally { if (image != null) UnityEngine.Object.Destroy(image); }
+            }
         }
 
         private static void Capture(string label)
@@ -1737,7 +2075,38 @@ namespace DancingCats.Clone.Editor
         {
             ReadTriangleClearanceReport();
             report.won = game.WinSequence; report.score = game.Score; report.chartClock = game.GameTime;
-            report.coinsCollected = Math.Max(report.coinsCollected, game.CollectedCoins);
+            report.finalWallet = game.Progression.Gold;
+            if (!report.boundedReview && ReviewSongId=="RumiNeli")
+            {
+                if (report.winterGuestFrames.Any(n=>n<6)) Errors.Add("One or more winter guests did not come into view.");
+                if (SessionState.GetBool(Key+".holidayPreview",false))
+                {
+                    // Exercise the real stage across both boundaries after the captured run.
+                    foreach(var sample in new[] {
+                        (new DateTime(2026,12,24,23,59,59),0), (new DateTime(2026,12,25),11),
+                        (new DateTime(2026,12,31),11), (new DateTime(2027,1,1),11),
+                        (new DateTime(2027,1,14,23,59,59),11), (new DateTime(2027,1,15),0),
+                        (new DateTime(2028,2,29),0), (new DateTime(2028,12,25),11),
+                        (new DateTime(2029,1,15),0) })
+                    {
+                        stage.SetWinterReviewDate(sample.Item1);
+                        Require(stage.WinterEncounters==sample.Item2,"Winter calendar boundary failed on "+sample.Item1);
+                    }
+                    stage.SetWinterReviewDate(null);
+                    report.winterCalendarVerified=true;
+                }
+            }
+            if (!report.boundedReview && IsMenuIslandReview && game.Presenter is RadioArchipelago.UI.RadioMenuPresenter)
+            {
+                if (report.requiredGlides>0 && (report.glideStarsOffered<report.requiredGlides ||
+                    report.glideStarsOffered>report.requiredGlides*3 || report.glideStarsCollected==0 ||
+                    report.glideStarsCollected>report.glideStarsOffered))
+                    Errors.Add("Missing or repeated optional glide stars.");
+                if (report.finishStarsCollected<20 || report.finalWallet-report.initialWallet!=game.RunStarCount ||
+                    game.CurrentReceipt?.collectedCoins!=game.RunStarCount)
+                    Errors.Add("Wallet does not reconcile with side pickups and the native finish line.");
+            }
+            report.coinsCollected = Math.Max(report.coinsCollected, game.RunStarCount);
             report.realDspSeconds = AudioSettings.dspTime - startedDsp;
             report.completedRecording = game.WinSequence && game.GameTime - game.Map.delayTime >= report.songSeconds - .3 && report.realDspSeconds - report.pauseDspSeconds >= report.songSeconds - 1;
             report.missingScoreContacts = game.Tiles.Where(tile => tile.element.kind != "Start" &&
@@ -1758,12 +2127,31 @@ namespace DancingCats.Clone.Editor
             if (!report.boundedReview && (IsMoonReview || IsAmberReview) && (!report.reliefStage || report.maxRouteHeight - report.minRouteHeight < 6 ||
                 report.ascendingFrames < 50 || report.descendingFrames < 50 || report.maxRouteGrade > .751f))
                 Errors.Add("The independent island course did not exercise its actual elevated ascent/descent and safe route grades.");
+            if (!report.boundedReview && report.frameRate>0)
+            {
+                if (report.wingGroundFrames!=0 || (report.wingFrames>0 &&
+                    (report.minWingStroke>-.72f || report.maxWingStroke<.72f)))
+                    Errors.Add("Angel wings persisted on landing or did not complete a stroke.");
+                if (report.invalidWingPoses!=0 || report.wingPoseSamples!=report.wingFrames ||
+                    (report.wingFrames>0 && report.maxWingSweepDegrees<270f))
+                    Errors.Add($"Wing attachment failed: invalid={report.invalidWingPoses}, socket={report.maxWingSocketError}, angle={report.maxWingAngleError}, sweep={report.maxWingSweepDegrees}.");
+                if (report.maxMultiplier!=ComboScore.MaxMultiplier) Errors.Add("The scoring multiplier was never reached.");
+                if (report.voiceClips.Count<3 || report.voiceClips.Count>7 ||
+                    report.voiceClips[0]!=report.courierId+"_Name" ||
+                    report.voiceClips.Any(c=>!c.StartsWith(report.courierId+"_",StringComparison.Ordinal)))
+                    Errors.Add("Unexpected voice, introduction or frequency for "+report.courierId);
+                for (int i=1;i<report.voiceClock.Count;i++)
+                    if (report.voiceClock[i]-report.voiceClock[i-1]<IslandRun.MinimumVoiceInterval-.01f ||
+                        report.voiceClips[i]==report.voiceClips[i-1])
+                        Errors.Add("Repeated or overlapping voice.");
+            }
             if (!report.pauseVerified) Errors.Add("Pause/resume was not verified.");
-            if (!report.postProcessingChecked || report.postProcessingSeen) Errors.Add("Disabled pilot-camera post-processing was not verified.");
+            if (!report.postProcessingChecked || report.postProcessingSeen != game.Progression.State.settings.postProcessing)
+                Errors.Add("The camera did not follow the effects setting.");
             if (!report.courierScaleChecked) Errors.Add("Actual courier visual scale was not verified.");
             if (!report.touchInputVerified) Errors.Add("The real touch input branch was not verified.");
             if (report.maxNoteParticles == 0) Errors.Add("No native musical note particles were observed.");
-            if (report.requiredHolds > 0 && report.suppressedHoldFlashes == 0) Errors.Add("The transverse Hold flash exclusion was not verified.");
+            if (report.requiredHolds > 0 && report.suppressedHoldFlashes != 0) Errors.Add("A forbidden transverse flash was found in the Cloud Beat kit.");
             if (report.requiredCollectibleMarkers > 0 && (report.mappedCollectibleMarkers == 0 || report.maxVisibleCollectibleMarkers == 0)) Errors.Add("Native collectible markers were not mapped and displayed.");
             if (report.requiredHolds > 0 && (report.unifiedHoldTiles ? report.maxVisibleHoldBodies == 0 : report.maxHoldBandOpacity <= 0))
                 Errors.Add(report.unifiedHoldTiles ? "No visible styled Hold tile body was observed." : "No translucent Hold band was observed.");
@@ -1806,12 +2194,11 @@ namespace DancingCats.Clone.Editor
                 !groundJumpCaptured || !groundLandingCaptured || !groundCoinsCaptured))
                 Errors.Add("The genuine final jump, grounded footsteps/coins, hidden finish oval and native 20-coin reward run were not all verified.");
             if (!report.boundedReview && report.groundFinishEnabled && (report.forwardFinishSamples < 30 || report.maxFinishCollectionYawError >= 2))
-                Errors.Add("The final reward run did not maintain a stable forward-facing hovering courier.");
-            if (!report.boundedReview && report.groundFinishEnabled && (!report.departureStarted || !report.departureAfterNativeWin ||
-                !report.departureComplete || !report.departureCourierHidden || report.departureHiddenFrames == 0 ||
-                report.maxDepartureRise < 17.9f || report.maxDepartureForward < 99.9f || report.minimumDepartureScale > .11f ||
-                !departureEarlyCaptured || !departureMidCaptured || !departureLateCaptured || !departureHiddenCaptured))
-                Errors.Add("The genuine post-collection final leap, flight into the distance, fixed camera and disappearance were not all verified.");
+                Errors.Add("The final reward run did not maintain a stable forward-facing running courier.");
+            if (!report.boundedReview && report.groundFinishEnabled && (!finishTurnCaptured || !danceCaptured ||
+                !burstCaptured || !finalPoseCaptured || report.visibleFireworkFrames < 3 || report.centeredDanceFrames < 8 ||
+                report.leftSteps == 0 || report.rightSteps == 0))
+                Errors.Add("The native finish must show the turn, both foot lifts, visible fireworks, and a grounded final pose.");
             if (report.lateralScale > 1.001f && (report.fullRangeLeftPlatforms == 0 || report.fullRangeRightPlatforms == 0 ||
                 report.minWorldLateral > -report.fullRangePlatformThreshold + .1f || report.maxWorldLateral < report.fullRangePlatformThreshold - .1f ||
                 (report.requiredMovingTiles > 0 && report.movingAlignmentSamples == 0) || (report.requiredHolds > 0 && report.holdAlignmentSamples == 0)))
@@ -1833,7 +2220,13 @@ namespace DancingCats.Clone.Editor
                 report.fullHoldSamples30 == 0 || report.fullHoldSamples70 == 0 || !boundary95Verified || report.holdLifetimeChecks == 0 ||
                 !radioMidCaptured || !radioLateCaptured || !holdBeforeCaptured || !holdBoundaryCaptured || !holdAfterCaptured))
                 Errors.Add("The complete constant Hold body, start-to-player prefix, exact marker, live 30/70 observations, native handoff plus independent 95-percent boundary geometry, and normal release lifetime were not all verified.");
-            if ((report.scene == RadioArchipelago.Editor.IslandAbyssJobs.ScenePath || IsIndependentIslandReview) &&
+            if (IsMenuIslandReview)
+            {
+                if (TerrainFrames.Count < report.requiredTerrainCaptures || report.capturedFrames == 0 ||
+                    report.firstFrame > report.frameRate || report.lastFrame < (report.songSeconds - .5f) * report.frameRate)
+                    Errors.Add("The portrait capture did not span the full track.");
+            }
+            else if ((report.scene == RadioArchipelago.Editor.IslandAbyssJobs.ScenePath || IsIndependentIslandReview) &&
                 (!report.terrainTriangleReportAvailable || !report.terrainTriangleReportFresh || !report.terrainTriangleClearancePassed ||
                     report.terrainCorridorViolations != 0 || report.terrainTileViolations != 0 || TerrainFrames.Count < report.requiredTerrainCaptures))
                 Errors.Add(IsAmberReview ? "A current passing imported-triangle Amber Winds report and all seven distributed gameplay captures are required; native collision success does not certify terrain clearance." : IsMoonReview ? "A current passing imported-triangle Moon Resonance report and all seven distributed gameplay captures are required; native collision success does not certify terrain clearance." :
@@ -1876,7 +2269,7 @@ namespace DancingCats.Clone.Editor
         private static void CleanupInput()
         {
             Application.logMessageReceived -= OnLog;
-            OriginalPlayController.EditorTimingObserved -= OnScoreContact;
+            IslandRun.EditorTimingObserved -= OnScoreContact;
             var loop = PlayerLoop.GetCurrentPlayerLoop();
             if (loop.subSystemList != null)
             { loop.subSystemList = loop.subSystemList.Where(s => s.type != typeof(IslandPilotPlayReview)).ToArray(); PlayerLoop.SetPlayerLoop(loop); }
@@ -1902,16 +2295,31 @@ namespace DancingCats.Clone.Editor
             {
                 var snapshot = JsonUtility.FromJson<Snapshot>(SessionState.GetString(Key + ".snapshot", ""));
                 Require(snapshot != null, "Original profile snapshot is missing.");
-                if (snapshot.hadProfile) PlayerPrefs.SetString(OriginalProgression.SaveKey, snapshot.profile); else PlayerPrefs.DeleteKey(OriginalProgression.SaveKey);
+                if (snapshot.hadProfile) PlayerPrefs.SetString(PlayerJourney.SaveKey, snapshot.profile); else PlayerPrefs.DeleteKey(PlayerJourney.SaveKey);
                 if (snapshot.hadGuide) PlayerPrefs.SetInt(GuideKey, snapshot.guide); else PlayerPrefs.DeleteKey(GuideKey);
                 if (snapshot.hadCourier) PlayerPrefs.SetInt(CourierKey, snapshot.courier); else PlayerPrefs.DeleteKey(CourierKey);
+                if (IsMenuIslandReview)
+                {
+                    if (snapshot.hadReviewPack) PlayerPrefs.SetInt(ReviewPackKey, snapshot.reviewPack); else PlayerPrefs.DeleteKey(ReviewPackKey);
+                    if (snapshot.hadReviewHat) PlayerPrefs.SetInt(ReviewHatKey, snapshot.reviewHat); else PlayerPrefs.DeleteKey(ReviewHatKey);
+                }
                 PlayerPrefs.Save();
-                report.profileRestored = PlayerPrefs.HasKey(OriginalProgression.SaveKey) == snapshot.hadProfile && (!snapshot.hadProfile || PlayerPrefs.GetString(OriginalProgression.SaveKey) == snapshot.profile)
+                report.profileRestored = PlayerPrefs.HasKey(PlayerJourney.SaveKey) == snapshot.hadProfile && (!snapshot.hadProfile || PlayerPrefs.GetString(PlayerJourney.SaveKey) == snapshot.profile)
                     && PlayerPrefs.HasKey(GuideKey) == snapshot.hadGuide && (!snapshot.hadGuide || PlayerPrefs.GetInt(GuideKey) == snapshot.guide)
                     && PlayerPrefs.HasKey(CourierKey) == snapshot.hadCourier && (!snapshot.hadCourier || PlayerPrefs.GetInt(CourierKey) == snapshot.courier);
+                if (IsMenuIslandReview) report.profileRestored &= PlayerPrefs.HasKey(ReviewPackKey) == snapshot.hadReviewPack &&
+                    (!snapshot.hadReviewPack || PlayerPrefs.GetInt(ReviewPackKey) == snapshot.reviewPack) &&
+                    PlayerPrefs.HasKey(ReviewHatKey) == snapshot.hadReviewHat &&
+                    (!snapshot.hadReviewHat || PlayerPrefs.GetInt(ReviewHatKey) == snapshot.reviewHat);
                 Require(report.profileRestored, "Exact profile/guide/courier restoration failed.");
                 GameViewHelper("RestoreGameView", null);
-                Notes.Add("Original PlayerPrefs values and absent-key cases restored; input restored; pilot scene left open in Edit Mode.");
+                if (snapshot.priorScenes != null && snapshot.priorScenes.Length != 0)
+                {
+                    RequireCleanEditor();
+                    EditorSceneManager.RestoreSceneManagerSetup(snapshot.priorScenes.Select(s =>
+                        new SceneSetup { path = s.path, isLoaded = s.loaded, isActive = s.active }).ToArray());
+                }
+                Notes.Add("Original PlayerPrefs values and absent-key cases restored. Input and Game View restored in Edit Mode.");
             }
             catch (Exception error) { Errors.Add("Restoration: " + error); }
             report.pass &= Errors.Count == 0 && report.profileRestored && report.inputRestored; report.state = report.pass ? "passed" : "failed";

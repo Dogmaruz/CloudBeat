@@ -1,8 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using UnityEngine;
 
 namespace RadioArchipelago.Editor
@@ -13,7 +13,7 @@ namespace RadioArchipelago.Editor
         public static void RunChecks()
         {
             string sourceJson = File.ReadAllText(LumiLaiChartAuthoring.BaseChartPath);
-            var source = JsonUtility.FromJson<MapTimeline>(sourceJson);
+            var source = JsonUtility.FromJson<Beatmap>(sourceJson);
             var opening = IslandChartAuthoring.Create(sourceJson, true);
             VerifyOpening(opening);
             IslandChartAuthoring.Verify(source, opening);
@@ -26,7 +26,7 @@ namespace RadioArchipelago.Editor
             Debug.Log("ISLAND_OPENING_CHECKS_PASS: three centered stationary landings; gradual reachable transition; musical evidence unchanged.");
         }
 
-        public static void VerifyOpening(MapTimeline map)
+        public static void VerifyOpening(Beatmap map)
         {
             var scoring = map.segments.Where(s => s.kind != "Theme" && s.kind != "Start" && s.kind != "FinishJump")
                 .OrderBy(s => s.audioTime).ToArray();

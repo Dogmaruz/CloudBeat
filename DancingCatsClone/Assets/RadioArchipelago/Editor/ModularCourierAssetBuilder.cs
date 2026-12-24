@@ -67,9 +67,13 @@ namespace RadioArchipelago.Editor
             AssetDatabase.SaveAssets();
             ModularHatFitRepair.Repair(catalog);
             BodyHarnessMigration.FinalizeCatalog(catalog);
-            File.WriteAllText(Evidence+"/import.json",JsonUtility.ToJson(new ImportEvidence{bodies=evidence.ToArray(),equipment=equipment.Count,complete=true},true));
+            CourierHeadphones20261216.Build();
+            CourierCloudHats.Build();
+            CourierStarHeadphones.Build();
+            CloudHatFabric.Apply();
+            File.WriteAllText(Evidence+"/import.json",JsonUtility.ToJson(new ImportEvidence{bodies=evidence.ToArray(),equipment=catalog.equipment.Length,complete=true},true));
             PointCache.Clear();
-            Debug.Log("MODULAR_IMPORT PASS:10 one-segment rigs,20 articulated backpacks,7 hats,2 scarves; stable first3 IDs.");
+            Debug.Log("MODULAR_IMPORT PASS: 10 rigs, 20 articulated backpacks, 15 headwear styles, 5 scarves.");
         }
 
         public static void CompileProbe() { Debug.Log("MODULAR_COMPILE PASS " + Application.unityVersion); }
@@ -110,7 +114,7 @@ namespace RadioArchipelago.Editor
             Directory.GetDirectories(Path.Combine(Source,category)).Where(folder =>
                 category!="Hats" || !string.Equals(Path.GetFileName(folder),"SignalDiadem",StringComparison.Ordinal));
 
-        static Sprite IconForPrefab(GameObject prefab,string name)
+        internal static Sprite IconForPrefab(GameObject prefab,string name)
         {
             var scene=EditorSceneManager.NewPreviewScene();var actor=UnityEngine.Object.Instantiate(prefab);SceneManager.MoveGameObjectToScene(actor,scene);
             try{return Icon(actor,name);}finally{EditorSceneManager.ClosePreviewScene(scene);}
@@ -513,13 +517,56 @@ namespace RadioArchipelago.Editor
             cam.nearClipPlane=.01f;cam.farClipPlane=30;
             var light=new GameObject("IconLight",typeof(Light));SceneManager.MoveGameObjectToScene(light,scene);light.transform.rotation=viewRotation*Quaternion.Euler(35,145,0);light.GetComponent<Light>().type=LightType.Directional;light.GetComponent<Light>().intensity=1.5f;
             var rt=RenderTexture.GetTemporary(256,256,24,RenderTextureFormat.ARGB32);var previous=RenderTexture.active;
+            bool async=ShaderUtil.allowAsyncCompilation;
+            var image=new Texture2D(rt.width,rt.height,TextureFormat.RGBA32,false);
+            byte[] png=null;
             try
             {
-                cam.targetTexture=rt;using(var baked=new CourierPreviewSkinBake(root)){cam.Render();}RenderTexture.active=rt;var image=new Texture2D(256,256,TextureFormat.RGBA32,false);image.ReadPixels(new Rect(0,0,256,256),0,0);image.Apply();
-                string path=Content+"/Icons/"+name+".png";Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllBytes(path,image.EncodeToPNG());UnityEngine.Object.DestroyImmediate(image);
-                AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);var importer=(TextureImporter)AssetImporter.GetAtPath(path);importer.textureType=TextureImporterType.Sprite;importer.spriteImportMode=SpriteImportMode.Single;importer.mipmapEnabled=false;importer.isReadable=false;importer.SaveAndReimport();return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                // A material's first render can be background only while its variant
+                // compiles. Never overwrite an existing workshop icon with that frame.
+                ShaderUtil.allowAsyncCompilation=false;
+                cam.targetTexture=rt;
+                using(var baked=new CourierPreviewSkinBake(root))
+                {
+                    for(int attempt=0;attempt<3;attempt++)
+                    {
+                        if(attempt>0) baked.Refresh();
+                        cam.Render();
+                        RenderTexture.active=rt;
+                        image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0,false);
+                        image.Apply(false);
+                        if(CourierIconAudit.Foreground(image)<CourierIconAudit.MinimumSubject) continue;
+                        png=image.EncodeToPNG();
+                        break;
+                    }
+                }
             }
-            finally{RenderTexture.active=previous;cam.targetTexture=null;RenderTexture.ReleaseTemporary(rt);UnityEngine.Object.DestroyImmediate(go);UnityEngine.Object.DestroyImmediate(light);}
+            finally
+            {
+                ShaderUtil.allowAsyncCompilation=async;
+                RenderTexture.active=previous;
+                cam.targetTexture=null;
+                RenderTexture.ReleaseTemporary(rt);
+                UnityEngine.Object.DestroyImmediate(image);
+                UnityEngine.Object.DestroyImmediate(go);
+                UnityEngine.Object.DestroyImmediate(light);
+            }
+            if(png==null || png.Length==0) throw new InvalidDataException("No visible subject in workshop preview: "+name);
+            string path=Content+"/Icons/"+name+".png";
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllBytes(path,png);
+            AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
+            var importer=(TextureImporter)AssetImporter.GetAtPath(path);
+            if(importer.textureType!=TextureImporterType.Sprite || importer.spriteImportMode!=SpriteImportMode.Single ||
+                importer.mipmapEnabled || importer.isReadable)
+            {
+                importer.textureType=TextureImporterType.Sprite;
+                importer.spriteImportMode=SpriteImportMode.Single;
+                importer.mipmapEnabled=false;
+                importer.isReadable=false;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
     }
 }

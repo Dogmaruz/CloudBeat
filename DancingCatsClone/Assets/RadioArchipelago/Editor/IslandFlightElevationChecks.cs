@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -60,7 +60,7 @@ namespace RadioArchipelago.Editor
                     float z = start.z + 4 * t;
                     Near(IslandFlightElevation.Sample(null, 11, 2, start, 4, z), 0, 0, "absent profile");
                     Near(IslandFlightElevation.Sample(flat, 11, 2, start, 4, z), 2, 0, "constant profile contribution");
-                    float native = NativeRhythmRules.JumpY(start.y, NativeRhythmRules.HeightForDistance(4), t);
+                    float native = JumpPhysics.JumpY(start.y, JumpPhysics.HeightForDistance(4), t);
                     Near(native + IslandFlightElevation.Sample(flat, 11, 2, start, 4, z), native + 2, .000001f,
                         "only a constant height may be added on flat ground");
                 }
@@ -89,7 +89,7 @@ namespace RadioArchipelago.Editor
                     float t = i * .001f;
                     float z = start.z + 2 * t;
                     float extra = IslandFlightElevation.Sample(ridge, 0, 1, start, 2, z);
-                    float nativeArc = NativeRhythmRules.JumpY(0, NativeRhythmRules.HeightForDistance(2), t);
+                    float nativeArc = JumpPhysics.JumpY(0, JumpPhysics.HeightForDistance(2), t);
                     float clearance = nativeArc + extra - ridge.Evaluate(z);
                     Require(clearance >= -.00001f, "courier arc intersects the convex ridge at progress " + t);
                     if (t >= .35f && t <= .65f) minimumInteriorClearance = Mathf.Min(minimumInteriorClearance, clearance);
@@ -118,7 +118,7 @@ namespace RadioArchipelago.Editor
                 }
                 Near(IslandFlightElevation.Sample(seam, 0, 1, start, 4, 30), seam.Evaluate(38), 0, "before takeoff clamps baseline");
                 Near(IslandFlightElevation.Sample(seam, 0, 1, start, 4, 50), seam.Evaluate(42), 0, "after landing clamps baseline");
-                Require(NativeRhythmRules.JumpY(0, 1, 1.25f) < 0, "native missed-jump fall must remain unbounded");
+                Require(JumpPhysics.JumpY(0, 1, 1.25f) < 0, "native missed-jump fall must remain unbounded");
                 Near(seam.Grade(-.0001f), seam.Grade(39.9999f), .00001f, "grade is periodic at seam");
                 return "Seam-crossing flight matches signed/later-lap aliases; only visual baseline clamps while native missed jumps keep falling.";
             });

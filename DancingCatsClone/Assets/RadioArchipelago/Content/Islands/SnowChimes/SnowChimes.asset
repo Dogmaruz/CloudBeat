@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2bfccaef950ae1d40a45bc747c6b24ff, type: 3}
+  m_Name: SnowChimes
+  m_EditorClassIdentifier: Assembly-CSharp::RadioArchipelago.World.IslandStageDefinition
+  SongId: RumiNeli
+  Prefab: {fileID: 8788197280441316290, guid: 0a26e0eb05a443cbb0c6a9b5746782ca, type: 3}
+  RooftopMotionJson: {fileID: 0}
+  RouteJson: {fileID: 4900000, guid: 0224cc00faaa19942ba3f01af92f7fb1, type: 3}
+  ElevationJson: {fileID: 4900000, guid: bb25f3c533c05e74c9f3524bf8911a71, type: 3}
+  Chart: {fileID: 4900000, guid: 1230ec755724d1047b96c9a3ae3086dd, type: 3}
+  HoldTracerShader: {fileID: 4800000, guid: 737f512c5f9bf774b9800575cd62b8e8, type: 3}
+  HoldBandOpacity: 0.24
+  HoldLineOpacity: 1
+  StartDistance: 10
+  DistanceScale: 1.2
+  LateralScale: 1.8
+  TileElevation: 0.8
+  TileThickness: 0.3
+  GlowEmission: 0
+  CourierScale: 0.64
+  RoadWidth: 7.6
+  LateralLimit: 1.3
+  VisibleAhead: 34
+  VisibleBehind: 4
+  CameraHeight: 7.6
+  CameraBackDistance: 9.5
+  CameraLookAhead: 3.8
+  CameraFieldOfView: 82
+  CameraSmoothing: 7
+  UseCloseCamera: 1
+  CameraLateralFollow: 0.5
+  CameraFocusHeight: 3.36
+  CameraHeadingLead: 3.2
+  UnifiedHoldTiles: 1
+  UniformRoundTiles: 1
+  JumpHeightScale: 1.65
+  LivingNatureEnabled: 1
+  EnableGroundFinish: 1
+  FinishTheme: 8
+  FinishExitYaw: 0
+  FinishCurrencyPrefab: {fileID: 2434363854464431404, guid: c75d68da2aeaee149b19826fe00af231, type: 3}
+  SkyColor: {r: 0.7529412, g: 0.80784315, b: 0.9529412, a: 1}
+  SparseCloudSteps: 1
+  CloudStepRanges: []
+  CloudBankScaleMultiplier: 1.6

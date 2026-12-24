@@ -1,12 +1,4 @@
-# Large authoring and Unity import assets. Unity meta files stay in regular Git.
+# Unity import assets used by Cloud Beat. Keep the matching metadata in Git.
 DancingCatsClone/Assets/RadioArchipelago/Imported/Islands/**/*.fbx filter=lfs diff=lfs merge=lfs -text
 DancingCatsClone/Assets/RadioArchipelago/Imported/Modular/**/*.fbx filter=lfs diff=lfs merge=lfs -text
 DancingCatsClone/Assets/RadioArchipelago/Imported/Modular/**/*.png filter=lfs diff=lfs merge=lfs -text
-ArtSource/RadioArchipelago/Collectibles/**/*.blend filter=lfs diff=lfs merge=lfs -text
-ArtSource/RadioArchipelago/Islands/**/*.blend filter=lfs diff=lfs merge=lfs -text
-ArtSource/RadioArchipelago/ProcessedModular/**/*.blend filter=lfs diff=lfs merge=lfs -text
-ArtSource/RadioArchipelago/Islands/**/*.fbx filter=lfs diff=lfs merge=lfs -text
-ArtSource/RadioArchipelago/Islands/**/*.glb filter=lfs diff=lfs merge=lfs -text
-ArtSource/RadioArchipelago/ProcessedModular/**/*.fbx filter=lfs diff=lfs merge=lfs -text
-ArtSource/RadioArchipelago/ProcessedModular/**/*.png filter=lfs diff=lfs merge=lfs -text
-ArtSource/RadioArchipelago/ModularCast20261102/Incoming/**/*.zip filter=lfs diff=lfs merge=lfs -text

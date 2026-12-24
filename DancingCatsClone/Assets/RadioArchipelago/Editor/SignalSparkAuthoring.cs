@@ -36,6 +36,9 @@ namespace RadioArchipelago.Editor
         public static SignalSparkVisual EnsureAssets()
         {
             Require(!EditorApplication.isPlaying, "Create signal currency assets in Edit Mode.");
+            // Rebuilding an island must preserve the currency selected for the game.
+            var current = LoadPrefab();
+            if (current != null && current.IsWingedStar) return current;
             EnsureFolder(Folder);
             AssetDatabase.ImportAsset(ModelPath, ImportAssetOptions.ForceSynchronousImport);
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
@@ -145,6 +148,11 @@ namespace RadioArchipelago.Editor
         {
             var prefab = LoadPrefab();
             Require(prefab != null, "Create the Signal Spark prefab before validation.");
+            if (prefab.IsWingedStar)
+            {
+                WingedStarAuthoring.RunChecks();
+                return;
+            }
             var report = new Report { prefab = PrefabPath, model = ModelPath, minGroundClearance = float.PositiveInfinity };
             var scene = EditorSceneManager.NewPreviewScene();
             GameObject instance = null;
@@ -216,7 +224,7 @@ namespace RadioArchipelago.Editor
                 var camera = Node(scene, "Currency proof camera").AddComponent<Camera>();
                 camera.enabled = false; camera.scene = scene; camera.cullingMask = 1 << PreviewLayer;
                 camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color(.035f,.065f,.078f);
-                camera.orthographic = true; camera.orthographicSize = .69f; camera.aspect = 1;
+                camera.orthographic = true; camera.orthographicSize = prefab.IsWingedStar ? .96f : .69f; camera.aspect = 1;
                 camera.nearClipPlane = .02f; camera.farClipPlane = 10; camera.allowHDR = false;
                 camera.transform.position = new Vector3(.23f,.12f,-2); camera.transform.LookAt(Vector3.zero);
                 var actor = Object.Instantiate(prefab.gameObject); SceneManager.MoveGameObjectToScene(actor, scene);

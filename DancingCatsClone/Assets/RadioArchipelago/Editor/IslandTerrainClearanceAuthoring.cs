@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEngine;
 
@@ -21,7 +21,7 @@ namespace RadioArchipelago.Editor
         private struct Constraint { internal float distance,height; }
 
         public static IslandElevationProfile.Document BuildFloor(GameObject prefab,string routeJson,
-            IslandElevationProfile.Document source,MapTimeline authoredChart,float startDistance,float distanceScale,
+            IslandElevationProfile.Document source,Beatmap authoredChart,float startDistance,float distanceScale,
             float lateralScale,float tileElevation,float thickness)
         {
             if(prefab==null)throw new ArgumentNullException(nameof(prefab));
@@ -42,7 +42,7 @@ namespace RadioArchipelago.Editor
                 if(needed<=old.Evaluate(distance)+.0001f)return;
                 constraints.Add(new Constraint {distance=Wrap(distance,length),height=needed+.012f});
             }
-            float width=NativeRhythmRules.HorizontalLimit*lateralScale+.67f;
+            float width=JumpPhysics.HorizontalLimit*lateralScale+.67f;
             int count=Mathf.CeilToInt(length/Sampling);
             for(int i=0;i<count;i++)
             {
@@ -51,7 +51,7 @@ namespace RadioArchipelago.Editor
                 // are considered only where an actual support can be, avoiding scenery-wide lifts.
                 for(int lane=0;lane<=16;lane++)Probe(s,Mathf.Lerp(-width,width,lane/16f),false);
             }
-            var segments=new Dictionary<int,MapSegment>();
+            var segments=new Dictionary<int,BeatPhrase>();
             foreach(var segment in authoredChart.segments)
                 if(segment!=null&&(segment.kind=="Hold"||segment.kind=="Follow"))segments[segment.sourceIndex]=segment;
             foreach(var e in authoredChart.elements)

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -37,7 +37,7 @@ namespace RadioArchipelago.Editor
         }
         [Serializable] private sealed class Report
         {
-            public bool pass, sameFiveSharedShapes, opaqueSharedMaterial, cleanupComplete, distinctNormalizedForms, distinctAspectRatios;
+            public bool pass, sameFiveSharedShapes, transparentSharedMaterial, cleanupComplete, distinctNormalizedForms, distinctAspectRatios;
             public int cloudMeshes, cloudMaterials;
             public float minimumVariantDifference = float.MaxValue;
             public float minimumAspectDifference = float.MaxValue;
@@ -56,7 +56,7 @@ namespace RadioArchipelago.Editor
         {
             public string unityVersion, capturedUtc;
             public bool qualityFileUnchanged;
-            public string scope = "Actual runtime-generated shared meshes and their original opaque material, isolated preview scene, neutral key/fill/ambient lighting. Front, side, top and three-quarter views of every variant plus a shared-scale comparison. No assets, prefabs, saved scenes or settings files written.";
+            public string scope = "Runtime cloud shells and shared optical volume, neutral key/fill/ambient lighting. Front, side, top and three-quarter views of every variant plus a shared-scale comparison.";
             public List<string> files = new List<string>();
         }
 
@@ -82,8 +82,16 @@ namespace RadioArchipelago.Editor
                 }
                 report.cloudMeshes = shapes.Count; report.cloudMaterials = materials.Count;
                 Require(shapes.Count == FormCount, "FIVE_CLOUD_FORMS RED: sky and bank must share exactly five distinct coherent cloud shells.");
-                var orderedShapes = new List<Mesh>(shapes);
+                var envelopes = (Mesh[])typeof(IslandLivingNature).GetField("densityShells", Hidden).GetValue(nature);
+                var orderedShapes = new List<Mesh>(envelopes);
                 orderedShapes.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                foreach (Mesh proxy in shapes)
+                {
+                    Mesh envelope = orderedShapes.Find(e => proxy.name.StartsWith(e.name + " ", StringComparison.Ordinal));
+                    Require(envelope != null && Vector3.Distance(envelope.bounds.min, proxy.bounds.min) < .0001f &&
+                        Vector3.Distance(envelope.bounds.max, proxy.bounds.max) < .0001f,
+                        "A rendered cloud volume must match its authored density envelope.");
+                }
                 foreach (Mesh shape in orderedShapes) report.shapes.Add(CheckShape(shape));
                 var vertices = new List<Vector3[]>();
                 foreach (Mesh shape in orderedShapes)
@@ -114,13 +122,15 @@ namespace RadioArchipelago.Editor
                 report.steps = CheckPool(nature, "bank", 5);
                 Require(materials.Count == 1, "All sky and stepping clouds must share one material.");
                 foreach (Material material in materials)
-                    Require(material.shader.name == "RadioArchipelago/Island Surface" && material.renderQueue < 2500 &&
-                        material.GetColor("_BaseColor").a == 1 && material.enableInstancing,
-                        "Cloud softness must use shared opaque surface shading, without transparency or material instances.");
-                report.opaqueSharedMaterial = true;
+                    Require(material.shader.name == "RadioArchipelago/Sunlit Vapour" && material.renderQueue > 2500 &&
+                        material.GetTexture("_CloudVolume") is Texture3D && material.GetTexture("_Turbulence") != null &&
+                        material.enableInstancing && !ShaderUtil.ShaderHasError(material.shader),
+                        "Sky and stepping clouds need the shared transparent volume and turbulence field.");
+                report.transparentSharedMaterial = true;
                 nature.Dispose();
                 report.cleanupComplete = owner.transform.childCount == 0;
                 foreach (Mesh shape in shapes) report.cleanupComplete &= shape == null;
+                foreach (Mesh shape in orderedShapes) report.cleanupComplete &= shape == null;
                 foreach (Material material in materials) report.cleanupComplete &= material == null;
                 Require(report.cleanupComplete, "Cloud shape resources survived Dispose.");
                 report.pass = true;

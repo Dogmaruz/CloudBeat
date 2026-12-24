@@ -9,6 +9,7 @@ Shader "RadioArchipelago/Island Surface"
         _Smoothness ("Smoothness", Range(0,1)) = .25
         _Metallic ("Metallic", Range(0,1)) = 0
         _Road ("Metric paving", Float) = 0
+        [Enum(Plain,0,Terrain,1,Stone,2,Wood,3,Architecture,4,Foliage,5,Wetland,6)] _SurfaceKind ("Surface treatment", Float) = 0
         _ProtectGameplaySurface ("Keep walkable relief opaque", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
@@ -20,9 +21,11 @@ Shader "RadioArchipelago/Island Surface"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
+        #include "IslandWeathering.hlsl"
+        #include "IslandWaveMotion.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor;
-            float _DetailStrength, _DetailScale, _Smoothness, _Metallic, _Road, _Cull, _ProtectGameplaySurface;
+            float _DetailStrength, _DetailScale, _Smoothness, _Metallic, _Road, _Cull, _ProtectGameplaySurface, _SurfaceKind;
         CBUFFER_END
         TEXTURE2D(_DetailMap); SAMPLER(sampler_DetailMap);
         // Presentation globals stay outside material data so the island keeps
@@ -87,6 +90,10 @@ Shader "RadioArchipelago/Island Surface"
             UNITY_SETUP_INSTANCE_ID(v);
             UNITY_TRANSFER_INSTANCE_ID(v, o);
             UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+            // Reeds are rooted (zero UV), pond lilies carry the local current.
+            if (_SurfaceKind > 5.5 && dot(v.uv,v.uv) > .5)
+                v.positionOS.y += IslandWaveHeight(TransformObjectToWorld(v.positionOS.xyz).xz,
+                    v.uv,_RA_WeatherParams.z,.78);
             VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
             o.positionCS = p.positionCS; o.positionWS = p.positionWS;
             o.normalWS = TransformObjectToWorldNormal(v.normalOS);
@@ -103,7 +110,14 @@ Shader "RadioArchipelago/Island Surface"
             // Only two-sided foliage needs a face correction, including parity.
             if (_Cull < .5) normal *= IS_FRONT_VFACE(face, 1, -1) * GetOddNegativeScale();
             half3 albedo = max(v.color.rgb, .002) * _BaseColor.rgb;
-            if (_DetailStrength > .001)
+            bool weathered = _RA_WeatherParams.x > .5 && _SurfaceKind > .5;
+            if (weathered)
+            {
+                float relief = IslandSurfaceDetail(v.positionWS, normal, _SurfaceKind, _ProtectGameplaySurface, albedo);
+                if (_SurfaceKind < 4.5) normal = ReliefNormal(v.positionWS, normal, relief);
+                else normal = normalize(normal + half3(0, .56h, 0));
+            }
+            else if (_DetailStrength > .001)
             {
                 float3 blend = pow(abs(normal), 4); blend /= max(dot(blend, 1), .001);
                 float3 p = v.positionWS * _DetailScale;
@@ -136,6 +150,14 @@ Shader "RadioArchipelago/Island Surface"
             surface.metallic = _Metallic; surface.smoothness = _Smoothness;
             surface.normalTS = half3(0,0,1); surface.occlusion = 1;
             half4 result = UniversalFragmentPBR(data, surface);
+            if (weathered)
+            {
+                // Lift deep crevices with cool skylight and soften both sides
+                // of the imported two-sided fronds and autumn canopies.
+                half3 bounce = albedo * half3(.095h, .135h, .17h);
+                if (_SurfaceKind > 4.5) bounce += albedo * half3(.29h, .25h, .16h);
+                result.rgb += bounce / (1 + result.rgb * 4);
+            }
             result.rgb = MixFog(result.rgb, v.fog);
             return result;
         }

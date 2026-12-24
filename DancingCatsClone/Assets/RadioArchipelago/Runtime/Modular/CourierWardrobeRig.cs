@@ -40,8 +40,9 @@ namespace RadioArchipelago
             var pack = Attach(backpack, CourierEquipmentKind.Backpack, bodyAnchor,
                 profile.backpackPosition, profile.backpackEuler, profile.backpackScale);
             Attach(hat, CourierEquipmentKind.Hat, headAnchor, profile.hatPosition, profile.hatEuler, profile.hatScale);
+            CourierHatCrest.Set(bodyRig, equipped[(int)CourierEquipmentKind.Hat] != null ? hat.id : null);
             var cloth = Attach(scarf, CourierEquipmentKind.Scarf, headAnchor, profile.scarfPosition, profile.scarfEuler, profile.scarfScale);
-            ApplyBodyHarness(pack != null);
+            ApplyBodyHarness(pack != null, cloth != null);
             if (pack != null)
             {
                 float headTop = profile.bodyHeight;
@@ -64,11 +65,20 @@ namespace RadioArchipelago
                     : pack.topRotor != null ? new[] { pack.topRotor } : Array.Empty<Transform>();
                 bodyRig.antennaBendLimit = pack.antennaChain != null && pack.antennaChain.Length > 0 ? 40 : 15;
             }
-            if (cloth != null) bodyRig.scarfChain = cloth.scarfChain;
+            if (cloth != null)
+            {
+                bodyRig.scarfChain = cloth.scarfChain;
+                var fabric = cloth.GetComponentInChildren<SkinnedMeshRenderer>();
+                if (fabric != null && fabric.sharedMesh != null)
+                {
+                    int fold = fabric.sharedMesh.GetBlendShapeIndex("FoldAtBack");
+                    if (fold >= 0) fabric.SetBlendShapeWeight(fold, pack != null ? 100f : 48f);
+                }
+            }
             motion.ConfigureRig(bodyRig);
         }
 
-        private void ApplyBodyHarness(bool visible)
+        private void ApplyBodyHarness(bool visible, bool underScarf)
         {
             if (harnessSource != profile.bodyHarnessPrefab)
             {
@@ -89,6 +99,18 @@ namespace RadioArchipelago
                     node.gameObject.layer = gameObject.layer;
             }
             if (bodyHarness != null) bodyHarness.SetActive(visible);
+            if (visible && bodyHarness != null)
+            {
+                // Tuck just the top of the padded straps under the scarf. The
+                // lower fasteners stay at the same height when changing outfits.
+                var straps = bodyHarness.transform.Find("Tailored padded harness");
+                if (straps != null)
+                {
+                    float tuck = underScarf ? .10f : 0;
+                    straps.localScale = new Vector3(1,1-tuck,1);
+                    straps.localPosition = Vector3.up * (tuck * profile.strapBottomHeight);
+                }
+            }
         }
 
         private CourierEquipmentRig Attach(CourierEquipmentDefinition definition, CourierEquipmentKind kind,

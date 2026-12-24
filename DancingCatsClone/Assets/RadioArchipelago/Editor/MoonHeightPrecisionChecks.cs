@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using RadioArchipelago.World;
 using UnityEditor;
 using UnityEngine;
@@ -53,7 +53,7 @@ namespace RadioArchipelago.Editor
             string routeJson = File.ReadAllText(MoonResonanceIslandJobs.ImportPath + "/moon_resonance_route.json");
             report.sourceChartSha256 = Hash(NoriNoChartAuthoring.BaseChartPath);
             report.sourceElevationSha256 = Hash(MoonResonanceIslandJobs.ImportPath + "/play_elevation.json");
-            var map = JsonUtility.FromJson<MapTimeline>(sourceChartJson);
+            var map = JsonUtility.FromJson<Beatmap>(sourceChartJson);
             var source = JsonUtility.FromJson<IslandElevationProfile.Document>(sourceHeightJson);
             string beforeMap = JsonUtility.ToJson(map), beforeHeight = JsonUtility.ToJson(source);
             var legacyFirst = IslandAbyssChartAuthoring.FlattenSpans(map, source, 0, 1.20f,
@@ -108,7 +108,7 @@ namespace RadioArchipelago.Editor
         private static void CheckProtectedAnchors()
         {
             const float a = 20.003f, b = 26.003f;
-            var map = new MapTimeline { segments = new[] { new MapSegment { kind = "Hold", z = a, endZ = b } } };
+            var map = new Beatmap { segments = new[] { new BeatPhrase { kind = "Hold", z = a, endZ = b } } };
             var source = new IslandElevationProfile.Document { length = 80, closed = true, keys = new[] {
                 new IslandElevationProfile.Key(0, 4), new IslandElevationProfile.Key(20.004f, 4),
                 new IslandElevationProfile.Key(38.254f, 4), new IslandElevationProfile.Key(50.003f, 4),

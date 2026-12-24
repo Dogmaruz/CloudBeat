@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -21,17 +21,16 @@ namespace RadioArchipelago.Editor
     public static class RadioEditorValidation
     {
         private const string Key = "RadioArchipelago.EditorReview";
-        private const string ScenePath = "Assets/Editor/SceneTemplates/Base/DancingCats.unity";
+        private const string ScenePath = "Assets/RadioArchipelago/Scenes/EmeraldAbyssPilot.unity";
         private const string CourierKey = "RadioArchipelago.v1.courier";
         private const string GuideKey = "DancingCatsClone.v1.howToPlaySeen";
-        private const string SongId = "AlwaysRememberMeowCat";
-        private const string ComparisonId = "UnstoppableGeneratorTest";
+        private const string SongId = "LumiLai";
         private static string ReviewSongId => SessionState.GetString(Key + ".song", SongId);
         private static readonly string Output = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/RadioArchipelagoReview"));
         private static readonly List<string> Notes = new List<string>();
         private static readonly List<string> Errors = new List<string>();
         private static readonly List<InputDevice> DisabledDevices = new List<InputDevice>();
-        private static OriginalPlayController game;
+        private static IslandRun game;
         private static CourierCatalog couriers;
         private static Mouse pointer, priorMouse;
         private static InputSettings priorInput, reviewInput;
@@ -121,24 +120,7 @@ namespace RadioArchipelago.Editor
         [MenuItem("Radio Archipelago/Review/Play menu and full song")]
         public static void RunPlaytest() => StartReview(false);
 
-        public static void RunComparisonPlaytest() => StartReview(false, ComparisonId);
         public static void RunNamedPlaytest(string songId) => StartReview(false, songId);
-        public static void RunV9DisconnectPlaytest() => StartReview(false, "DisconnectPopGeneratorTestV9");
-        public static void RunV9CanCanPlaytest() => StartReview(false, "CanCanPianoGeneratorTestV9");
-        public static void RunV9DancePlaytest() => StartReview(false, "IJustWannaDancePopGeneratorTestV9");
-        public static void RunV9CloudsPlaytest() => StartReview(false, "MoonlightCloudsPianoGeneratorTestV9");
-        public static void RunV10DisconnectPlaytest() => StartReview(false, "DisconnectPopGeneratorTestV10");
-        public static void RunV10CanCanPlaytest() => StartReview(false, "CanCanPianoGeneratorTestV10");
-        public static void RunV10DancePlaytest() => StartReview(false, "IJustWannaDancePopGeneratorTestV10");
-        public static void RunV10MoonlightPlaytest() => StartReview(false, "MoonlightPopGeneratorTestV10");
-        public static void RunV10ElisePlaytest() => StartReview(false, "FurElisePianoGeneratorTestV10");
-        public static void RunV10JinglePlaytest() => StartReview(false, "JingleBellsGeneratorTestV10");
-        public static void RunV11CanCanPlaytest() => StartReview(false, "CanCanPianoGeneratorTestV11");
-        public static void RunV11ElisePlaytest() => StartReview(false, "FurElisePianoGeneratorTestV11");
-        public static void RunV11JinglePlaytest() => StartReview(false, "JingleBellsGeneratorTestV11");
-        public static void RunV11OdePlaytest() => StartReview(false, "OdetoJoyPianoGeneratorTestV11");
-        public static void RunV11BajoPlaytest() => StartReview(false, "BajoElSolPopGeneratorTestV11");
-        public static void RunV11BabyPlaytest() => StartReview(false, "BabySharkGeneratorTestV11");
 
         [MenuItem("Radio Archipelago/Review/Check live menu preview framing")]
         public static void RunMenuPreviewReview() => StartReview(true);
@@ -156,7 +138,7 @@ namespace RadioArchipelago.Editor
                 scenes = EditorSceneManager.GetSceneManagerSetup().Select(scene => new SavedScene { path = scene.path, loaded = scene.isLoaded, active = scene.isActive }).ToArray(),
                 selection = Selection.objects.Select(value => GlobalObjectId.GetGlobalObjectIdSlow(value).ToString()).ToArray(),
                 activeSelection = Selection.activeObject != null ? GlobalObjectId.GetGlobalObjectIdSlow(Selection.activeObject).ToString() : "",
-                hadProfile = PlayerPrefs.HasKey(OriginalProgression.SaveKey), profile = PlayerPrefs.GetString(OriginalProgression.SaveKey, ""),
+                hadProfile = PlayerPrefs.HasKey(PlayerJourney.SaveKey), profile = PlayerPrefs.GetString(PlayerJourney.SaveKey, ""),
                 hadGuide = PlayerPrefs.HasKey(GuideKey), guide = PlayerPrefs.GetInt(GuideKey, 0),
                 hadCourier = PlayerPrefs.HasKey(CourierKey), courier = PlayerPrefs.GetInt(CourierKey, 0)
             };
@@ -170,7 +152,7 @@ namespace RadioArchipelago.Editor
             Notes.Clear(); Errors.Clear();
             try
             {
-                PlayerPrefs.DeleteKey(OriginalProgression.SaveKey);
+                PlayerPrefs.DeleteKey(PlayerJourney.SaveKey);
                 PlayerPrefs.SetInt(GuideKey, 1); PlayerPrefs.SetInt(CourierKey, 0); PlayerPrefs.Save();
                 SelectGameViewSize(540, 960);
                 EditorSceneManager.OpenScene(ScenePath);
@@ -227,7 +209,7 @@ namespace RadioArchipelago.Editor
             {
                 if (Errors.Count != 0) throw new InvalidOperationException("Runtime error: " + string.Join(" | ", Errors.Take(3)));
                 if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException("Step " + step + ", phase=" + game?.Phase + ", song clock=" + game?.GameTime);
-                if (game == null) game = UnityEngine.Object.FindFirstObjectByType<OriginalPlayController>();
+                if (game == null) game = UnityEngine.Object.FindFirstObjectByType<IslandRun>();
                 if (game == null || game.Presenter == null || game.Presenter.UICanvas == null) return;
                 if (readyAt < 0) readyAt = EditorApplication.timeSinceStartup;
                 if (EditorApplication.timeSinceStartup - readyAt < 1.5) return;
@@ -238,8 +220,7 @@ namespace RadioArchipelago.Editor
                     case 0:
                         couriers = LoadCatalog();
                         Check(game.Presenter.GetType().FullName == "RadioArchipelago.UI.RadioMenuPresenter", "the injected presentation is Radio Archipelago");
-                        Check(!UnityEngine.Object.FindObjectsByType<OriginalUIPresenter>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Any(presenter => presenter.enabled), "the legacy UI presenter is inactive");
-                        Check(game.Phase == ClonePhase.Menu, "startup opens the new home screen");
+                        Check(game.Phase == RunPhase.Menu, "startup opens the new home screen");
                         Check(game.Songs.Any(song => song.id == ReviewSongId), "the reviewed recording remains in the catalog");
                         Capture("01-home-540x960.png", 540, 960);
                         InvokeButton("CourierButton_1"); Next(1); break;
@@ -279,11 +260,8 @@ namespace RadioArchipelago.Editor
                         Check(game.Progression.State.settings.sound != sound, "the new sound setting updates the actual profile");
                         InvokeButton("SoundToggle");
                         Check(game.Progression.State.settings.sound == sound, "the sound setting can be restored through the same control");
-                        float calibration = game.Progression.State.settings.rhythmLineHeight;
-                        InvokeButton("CalibrationPlusButton");
-                        Check(game.Progression.State.settings.rhythmLineHeight > calibration, "the calibration control updates the playback offset");
-                        InvokeButton("CalibrationMinusButton");
-                        Check(Mathf.Abs(game.Progression.State.settings.rhythmLineHeight - calibration) < .0001f, "calibration controls preserve the original offset after a round trip");
+                        Check(Button("CalibrationPlusButton")==null && Button("CalibrationMinusButton")==null &&
+                            Button("CalibrationResetButton")==null, "the public settings use the authored song timing");
                         Capture("05-settings.png", 540, 960);
                         InvokeButton("ClosePanelButton_Settings"); InvokeButton("Navigation_Atlas"); Next(9); break;
                     case 9:
@@ -310,7 +288,7 @@ namespace RadioArchipelago.Editor
                         var song = game.Songs.Single(record => record.id == ReviewSongId);
                         // Original reference songs may be locked in the fresh disposable test
                         // profile. The user's complete profile is restored by FinishReview.
-                        if (!game.Progression.IsSongUnlocked(song.id))
+                        if (!game.Progression.CanPlaySong(song.id))
                         {
                             game.Progression.State.unlockedSongs.Add(song.id);
                             game.Progression.Save();
@@ -326,7 +304,7 @@ namespace RadioArchipelago.Editor
                         if (Time.frameCount <= pressedFrame + 3) return;
                         Release(); Next(17); break;
                     case 17:
-                        if (frames < 3 || game.Phase != ClonePhase.Playing) return;
+                        if (frames < 3 || game.Phase != RunPhase.Playing) return;
                         Check(game.Music != null && game.Music.clip != null, "start uses the real scheduled song AudioSource");
                         songLength = game.Music.clip.length; startDsp = AudioSettings.dspTime;
                         Check(songLength > 5 && Math.Abs(songLength - game.Selected.audioLengthSeconds) < .002
@@ -337,7 +315,7 @@ namespace RadioArchipelago.Editor
                     case 18:
                         Bot();
                         if (game.GameTime < game.Map.delayTime + 4) return;
-                        Check(game.Score > 0 && game.Phase == ClonePhase.Playing && game.Music.isPlaying, "real pointer input scores actual landings while the recording plays");
+                        Check(game.Score > 0 && game.Phase == RunPhase.Playing && game.Music.isPlaying, "real pointer input scores actual landings while the recording plays");
                         Capture("10-gameplay.png", 540, 960);
                         bot = false; Release(); pressedFrame = Time.frameCount; Next(19); break;
                     case 19:
@@ -346,7 +324,7 @@ namespace RadioArchipelago.Editor
                     case 20:
                         if (Time.frameCount <= pressedFrame + 3) return;
                         Release();
-                        if (game.Phase != ClonePhase.Paused) return;
+                        if (game.Phase != RunPhase.Paused) return;
                         pauseClock = game.GameTime; pauseDsp = AudioSettings.dspTime; scoreAtPause = game.Score; samplesAtPause = game.Music.timeSamples;
                         pausedCourierPose = SnapshotCourier();
                         pausedMovingTiles = game.Tiles.Where(tile => tile.element.updateType == 3)
@@ -358,7 +336,7 @@ namespace RadioArchipelago.Editor
                         Next(21); break;
                     case 21:
                         if (AudioSettings.dspTime - pauseDsp < .8) return;
-                        Check(game.Phase == ClonePhase.Paused && Math.Abs(game.GameTime - pauseClock) < .0001 && game.Score == scoreAtPause &&
+                        Check(game.Phase == RunPhase.Paused && Math.Abs(game.GameTime - pauseClock) < .0001 && game.Score == scoreAtPause &&
                             !game.Music.isPlaying && game.Music.timeSamples == samplesAtPause, "pause freezes the chart, score and audio position");
                         Check(pausedCourierPose != null && pausedCourierPose.All(pose => pose.node != null &&
                             (pose.node.localPosition - pose.position).sqrMagnitude < 1e-9f &&
@@ -373,7 +351,7 @@ namespace RadioArchipelago.Editor
                     case 22:
                         if (Time.frameCount <= pressedFrame + 3) return;
                         Release();
-                        if (game.Phase != ClonePhase.Playing) return;
+                        if (game.Phase != RunPhase.Playing) return;
                         Check(game.GameTime >= pauseClock && game.GameTime - pauseClock < .3, "resume continues from the preserved song position");
                         pressedFrame = Time.frameCount; Next(23); break;
                     case 23:
@@ -381,7 +359,7 @@ namespace RadioArchipelago.Editor
                         dragOrigin = game.Actor.position.x; Hold(dragOrigin); bot = true;
                         lastClock = game.GameTime; lastDsp = AudioSettings.dspTime; Next(24, songLength + 60); break;
                     case 24:
-                        if (game.Phase == ClonePhase.Playing)
+                        if (game.Phase == RunPhase.Playing)
                         {
                             Bot();
                             double dsp = AudioSettings.dspTime;
@@ -395,10 +373,10 @@ namespace RadioArchipelago.Editor
                             return;
                         }
                         Release(); bot = false;
-                        Check(game.Phase == ClonePhase.Results && game.WinSequence, "the new courier completes the full recording through real tile and final-platform contacts");
+                        Check(game.Phase == RunPhase.Results && game.WinSequence, "the new courier completes the full recording through real tile and final-platform contacts");
                         Check(game.GameTime - game.Map.delayTime >= songLength - .25 && AudioSettings.dspTime - startDsp >= (songLength - 1) / game.PlaybackRate,
                             "the complete recording was exercised without seeking, teleporting or shortening the chart");
-                        Check(game.Score > 0 && game.RunStars == 3, "the result retains the earned score and three-star completion");
+                        Check(game.Score > 0 && game.ProgressMarks == 3, "the result retains the earned score and three-star completion");
                         var sustainTiles = game.Tiles.Where(tile => tile.element.id == 2 || tile.element.id == 3 || tile.element.id == 8 || tile.element.id == 9).ToArray();
                         if (sustainTiles.Length > 0) Check(sustainTiles.All(tile => tile.consumed), "sustains, checkpoints and their exits were crossed through actual contacts");
                         else Notes.Add("N/A: the reviewed chart contains no sustain tiles.");
@@ -423,20 +401,20 @@ namespace RadioArchipelago.Editor
                         Capture("14-results.png", 540, 960); InvokeButton("RetryButton"); Next(26); break;
                     case 26:
                         if (frames < 4) return;
-                        Check(game.Phase == ClonePhase.Ready || game.Phase == ClonePhase.Playing, "the new result retry control prepares or starts another attempt");
-                        if (game.Phase == ClonePhase.Ready) InvokeButton("ReadyPlayButton");
+                        Check(game.Phase == RunPhase.Ready || game.Phase == RunPhase.Playing, "the new result retry control prepares or starts another attempt");
+                        if (game.Phase == RunPhase.Ready) InvokeButton("ReadyPlayButton");
                         Next(28); break;
                     case 28:
                         if (frames < 3) return;
-                        Check(game.Phase == ClonePhase.Playing, "retry starts through the ready-screen control");
+                        Check(game.Phase == RunPhase.Playing, "retry starts through the ready-screen control");
                         InvokeButton("PauseButton"); Next(29); break;
                     case 29:
                         if (frames < 3) return;
-                        Check(game.Phase == ClonePhase.Paused, "the retried attempt can be paused");
+                        Check(game.Phase == RunPhase.Paused, "the retried attempt can be paused");
                         InvokeButton("HomeButton"); Next(27); break;
                     case 27:
                         if (frames < 4) return;
-                        Check(game.Phase == ClonePhase.Menu && Button("PlayButton").gameObject.activeInHierarchy, "returning home restores the new menu");
+                        Check(game.Phase == RunPhase.Menu && Button("PlayButton").gameObject.activeInHierarchy, "returning home restores the new menu");
                         Capture("15-return-home.png", 540, 960);
                         Check(Errors.Count == 0, "the reviewed flow produced no runtime errors");
                         Finish(true, "New home, all three couriers, song navigation/library, settings, atlas, workshop, 540x960 and 390x844, actual pointer Start/Pause/Resume, full " +
@@ -481,7 +459,8 @@ namespace RadioArchipelago.Editor
             var motion = game.Actor.GetComponentsInChildren<CourierMotion>(false).SingleOrDefault();
             Check(motion != null && motion.transform.IsChildOf(game.Actor), "the active actor uses courier motion " + definition.id);
             Check(game.Actor.Cast<Transform>().Any(child => child.gameObject.activeInHierarchy && child.name == definition.id), "selected courier " + definition.id + " is installed on the real gameplay actor");
-            Check(PlayerPrefs.GetInt(CourierKey, -1) == index, "courier selection " + index + " is persisted independently");
+            Check(CourierSelection.IndexForSavedHero(couriers, PlayerPrefs.GetInt(CourierKey, int.MinValue)) == index,
+                "courier selection " + definition.id + " is persisted independently");
             var expectedMeshes = new HashSet<Mesh>(CourierMeshes(definition.prefab, true));
             var activeMeshes = CourierMeshes(motion.gameObject, false).ToArray();
             Check(activeMeshes.Length > 0 && activeMeshes.All(expectedMeshes.Contains), "the installed courier uses the selected definition's actual 3D meshes");
@@ -499,7 +478,7 @@ namespace RadioArchipelago.Editor
 
         private static void Bot()
         {
-            if (!bot || game.Phase != ClonePhase.Playing) return;
+            if (!bot || game.Phase != RunPhase.Playing) return;
             float z = game.Actor.position.z;
             foreach (var tile in game.Tiles.Where(tile => tile.element.updateType == 3))
             {
@@ -578,7 +557,7 @@ namespace RadioArchipelago.Editor
             Errors.Add(message + "\n" + trace);
         }
 
-        private static void SelectGameViewSize(int width, int height)
+        internal static void SelectGameViewSize(int width, int height)
         {
             var assembly = typeof(EditorWindow).Assembly;
             var sizesType = assembly.GetType("UnityEditor.GameViewSizes", true);
@@ -681,7 +660,7 @@ namespace RadioArchipelago.Editor
             {
                 var snapshot = JsonUtility.FromJson<Snapshot>(SessionState.GetString(Key + ".snapshot", ""));
                 if (snapshot?.scenes == null) throw new InvalidOperationException("The prior Editor snapshot is missing.");
-                if (snapshot.hadProfile) PlayerPrefs.SetString(OriginalProgression.SaveKey, snapshot.profile); else PlayerPrefs.DeleteKey(OriginalProgression.SaveKey);
+                if (snapshot.hadProfile) PlayerPrefs.SetString(PlayerJourney.SaveKey, snapshot.profile); else PlayerPrefs.DeleteKey(PlayerJourney.SaveKey);
                 if (snapshot.hadGuide) PlayerPrefs.SetInt(GuideKey, snapshot.guide); else PlayerPrefs.DeleteKey(GuideKey);
                 if (snapshot.hadCourier) PlayerPrefs.SetInt(CourierKey, snapshot.courier); else PlayerPrefs.DeleteKey(CourierKey);
                 PlayerPrefs.Save();
@@ -704,10 +683,10 @@ namespace RadioArchipelago.Editor
                 Notes.Clear(); Notes.AddRange(SessionState.GetString(Key + ".notes", "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
             }
             WriteResult(SessionState.GetBool(Key + ".menuOnly", false) ? "menu-result.txt"
-                : ReviewSongId == ComparisonId ? "comparison-result.txt" : "result.txt", success, details);
+                : "result.txt", success, details);
         }
 
-        private static void RestoreGameView()
+        internal static void RestoreGameView()
         {
             if (!SessionState.GetBool(Key + ".viewCaptured", false)) return;
             var assembly = typeof(EditorWindow).Assembly;

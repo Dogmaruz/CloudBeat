@@ -2,8 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using UnityEditor;
 using UnityEngine;
 
@@ -49,11 +49,11 @@ namespace RadioArchipelago.Editor
 
             string catalogPath = "Assets/Resources/CustomData/songs.json";
             var customs = File.Exists(catalogPath)
-                ? RecoveredCatalog.FromJsonArray<SongRecord>(File.ReadAllText(catalogPath))
+                ? MusicLibrary.FromJsonArray<SongRecord>(File.ReadAllText(catalogPath))
                 : Array.Empty<SongRecord>();
             var options = new AudioChartGenerator.Options
             {
-                catalogId = AudioChartGenerator.ResolveCatalogId(SongId, RecoveredCatalog.LoadOriginal(), customs, 0),
+                catalogId = AudioChartGenerator.ResolveCatalogId(SongId, MusicLibrary.LoadReservedSongs(), customs, 0),
                 title = "Lumi-Lai", artist = "Радиоархипелаг",
                 forwardSpeed = 6.5f, delayTime = .6f,
                 includeHolds = true, includeMovingJumps = true, includeBigJumps = true,
@@ -62,7 +62,7 @@ namespace RadioArchipelago.Editor
                 includePlayablePhraseGrouping = true, playableWorldDistanceScale = 1.18f,
                 playableLateralScale = 1.8f, playableMinimumSeparation = 1.40f, playableHoldMinimumSeparation = 1.50f
             };
-            MapTimeline map = AudioChartGenerator.Generate(clip, SongId, options);
+            Beatmap map = AudioChartGenerator.Generate(clip, SongId, options);
             AudioChartGeneratorValidation.ValidateMap(map);
             AudioChartGenerator.Save(map, clip, options);
 

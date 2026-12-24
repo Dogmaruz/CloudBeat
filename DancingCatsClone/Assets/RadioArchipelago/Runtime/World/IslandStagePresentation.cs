@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using DancingCats.Clone;
+using CloudBeat.Game;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,7 +15,7 @@ namespace RadioArchipelago.World
     public sealed class IslandStagePresentation : MonoBehaviour
     {
         public const int HiddenLogicalLayer = 30;
-        [SerializeField] private OriginalPlayController game;
+        [SerializeField] private IslandRun game;
         [SerializeField] private IslandStageDefinition definition;
         private readonly Dictionary<GameObject, int> hiddenLayers = new Dictionary<GameObject, int>();
         private readonly Dictionary<Light, bool> hiddenLights = new Dictionary<Light, bool>();
@@ -30,12 +30,9 @@ namespace RadioArchipelago.World
         private CameraState cameraState;
         private ChildBinding courierBinding, lightingBinding;
         private CourierMotion courierMotion;
-        private readonly IslandFinishDeparture finishDeparture = new IslandFinishDeparture();
-        private int departureStartFrame = -1;
-        private bool departureCourierHidden, departureCourierWasActive;
-        private Vector3 departureCourierBaseScale = Vector3.one;
-        private Vector3 departureCameraPosition, departureOffset;
-        private Quaternion departureCameraRotation;
+        private CourierLightingRig courierLighting;
+        private AngelFlightWings angelWings;
+        public IslandFinishCelebration Celebration { get; } = new IslandFinishCelebration();
         private Mesh discMesh;
         private Material stone, brass, blue, coral, glow;
         private Material[] jumpMaterials, followMaterials, pointMaterials;
@@ -57,9 +54,50 @@ namespace RadioArchipelago.World
         private static readonly int ClearViewActorId = Shader.PropertyToID("_RA_ClearViewActor");
         private static readonly int ClearViewLandingId = Shader.PropertyToID("_RA_ClearViewLanding");
         private static readonly int ClearViewFloorId = Shader.PropertyToID("_RA_ClearViewFloor");
-        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private IslandParticleProjection particleProjection;
         private IslandLivingNature livingNature;
+        private IslandGrassField grassField;
+        private IslandTethers tethers;
+        private static readonly int CourierPosition = Shader.PropertyToID("_RA_CourierPosition");
+        private static readonly int LandingPulse = Shader.PropertyToID("_RA_LandingPulse");
+        private Vector4 landingPulse = new Vector4(0,0,0,100);
+        private bool landedThisFrame;
+        private IslandRouteGardens gardens;
+        private IslandSkyParade birds;
+        private IslandPalmCanopies palms;
+        private IslandPalmClearance palmClearance;
+        private IslandSandstone sandstone;
+        private IslandTropicalGardens tropicalGardens;
+        private IslandAirLight airLight;
+        private IslandFallSpray fallSpray;
+        private IslandBanks banks;
+        private IslandWaterDynamics water;
+        private IslandTalus talus;
+        private IslandCliffMargins cliffMargins;
+        private Material naturalColours;
+        private float weatherTime;
+        private WinterGuests winterGuests;
+        private double nextWinterCheck;
+        public static bool HolidayGuestsToday(DateTime localDate) =>
+            localDate.Month == 12 && localDate.Day >= 25 || localDate.Month == 1 && localDate.Day <= 14;
+#if UNITY_EDITOR
+        private DateTime? previewDay;
+        // Scoped to the scene instance. No preference, system clock or wallet changes.
+        public void SetWinterReviewDate(DateTime? day)
+        {
+            previewDay=day;
+            nextWinterCheck=0;
+            if (viewRoot != null && definition.FinishTheme==IslandFinishTheme.SnowChimes)
+                RefreshWinterGuests();
+        }
+        public int WinterEncounters => winterGuests?.EncounterCount ?? 0;
+        public int WinterEncounter => winterGuests?.ActiveIndex ?? -1;
+        public Transform WinterHead => winterGuests?.ActiveHead;
+        public float WinterAhead => winterGuests?.Ahead ?? 0;
+#endif
+        private static readonly int WeatherParams = Shader.PropertyToID("_RA_WeatherParams");
+        private static readonly int WeatherMap = Shader.PropertyToID("_RA_WeatherMap");
+        private static readonly int CloudSea = Shader.PropertyToID("_RA_CloudSea");
         private IslandRooftopMotion rooftopMotion;
         private readonly IslandCloseCameraRig closeCamera = new IslandCloseCameraRig();
         private float cameraRouteDistance, cameraLateral;
@@ -70,18 +108,9 @@ namespace RadioArchipelago.World
         public int VisibleRadioHoldTracers { get; private set; }
         public float VisualJumpBoost { get; private set; }
         public float VisualFinishHoverOffset { get; private set; }
-        public bool FinishDepartureStarted => finishDeparture.Started;
-        public bool FinishDepartureComplete => finishDeparture.Complete;
-        public int FinishDepartureStartCount => finishDeparture.StartCount;
-        public int FinishDepartureCollectedCoinsAtStart => finishDeparture.CollectedCoinsAtStart;
-        public float FinishDepartureProgress => finishDeparture.Progress;
-        public float FinishDepartureVisualScale => finishDeparture.VisualScale;
-        public Vector3 FinishDepartureOffset => departureOffset;
-        public Vector3 FinishDepartureStartPosition => finishDeparture.StartPosition;
-        public bool FinishDepartureCourierHidden => departureCourierHidden;
         private IslandPilotEnvironment quality;
         private int appliedParticleBudget = -1;
-        private readonly Dictionary<OriginalTile, TileProxy> proxyBySource = new Dictionary<OriginalTile, TileProxy>();
+        private readonly Dictionary<RhythmPad, TileProxy> proxyBySource = new Dictionary<RhythmPad, TileProxy>();
         private readonly List<Vector2> visibleHoldChartRanges = new List<Vector2>();
         private readonly List<TileProxy> roundSupports = new List<TileProxy>();
         private readonly List<TileProxy> visibleRoundSupports = new List<TileProxy>();
@@ -94,6 +123,12 @@ namespace RadioArchipelago.World
         public IslandFinishGlade FinishGlade => finishGlade;
         public Camera Camera => stageCamera;
         public Vector3 WorldActorPosition => actorAnchor != null ? actorAnchor.position : Vector3.zero;
+        public bool AngelWingsVisible => angelWings != null && angelWings.Visible;
+        public float AngelWingStroke => angelWings?.Stroke ?? 0;
+#if UNITY_EDITOR
+        public Transform EditorAngelWingMount => angelWings?.EditorMount;
+        public Vector3 EditorAngelWingSocket => courierMotion ? courierMotion.WingSocket : Vector3.zero;
+#endif
         public IslandParticleProjection ParticleProjection => particleProjection;
         public IslandParticleProjection Projection => particleProjection;
         public int ParticleCount => particleProjection != null ? particleProjection.DebugActiveParticleCount : 0;
@@ -160,7 +195,7 @@ namespace RadioArchipelago.World
 
         private sealed class TileProxy
         {
-            internal OriginalTile source;
+            internal RhythmPad source;
             internal Transform view;
             internal float start, end;
             internal bool span;
@@ -174,9 +209,17 @@ namespace RadioArchipelago.World
             internal IslandHoldSurface styledSpan;
             internal IslandRadioHoldTracer radioTracer;
             internal MeshRenderer radioRenderer;
+            internal RideStarView[] rideStars;
             internal Vector3 drawnPosition;
             internal float drawnRadius;
             internal float elapsed, offset, releaseFrom, scale = 1f;
+        }
+
+        private sealed class RideStarView
+        {
+            public SignalSparkVisual star;
+            public Vector3 rest, scale;
+            public float rise;
         }
 
         private sealed class CoinProxy
@@ -215,7 +258,7 @@ namespace RadioArchipelago.World
             internal Color backgroundColor;
         }
 
-        public void Configure(OriginalPlayController owner, IslandStageDefinition stage)
+        public void Configure(IslandRun owner, IslandStageDefinition stage)
         {
             if (owner == null) throw new ArgumentNullException(nameof(owner));
             if (stage == null) throw new ArgumentNullException(nameof(stage));
@@ -251,7 +294,7 @@ namespace RadioArchipelago.World
             if (game == null || !IsActiveFor(game.Selected?.id)) { Deactivate(); return; }
             if (!configured || Route == null) { LoadRoute(); configured = true; }
             quality = GetComponent<IslandPilotEnvironment>();
-            // Restore source simulation settings before BuildTrack disposes the
+            // Restore source simulation settings before SpawnPads disposes the
             // previous authoritative chart hierarchy on a retry/song change.
             if (particleProjection != null) particleProjection.Clear();
             RestoreHiddenObjects();
@@ -288,12 +331,16 @@ namespace RadioArchipelago.World
             var island = Instantiate(definition.Prefab, viewRoot, false);
             island.name = definition.Prefab.name;
             islandModel = island.transform;
+            if (definition.FinishTheme == IslandFinishTheme.Firebloom)
+                foreach (var receiver in island.GetComponentsInChildren<FirebloomReceiver>())
+                    receiver.Bind(game);
             rooftopMotion = new IslandRooftopMotion();
             rooftopMotion.Configure(islandModel, viewRoot, definition.RooftopMotionJson);
             proxyRoot = new GameObject("Route tile visual proxies").transform;
             proxyRoot.SetParent(viewRoot, false);
             actorAnchor = new GameObject("Courier route pose").transform;
             actorAnchor.SetParent(viewRoot, false);
+            angelWings = new AngelFlightWings(viewRoot);
             CreateMaterials();
             discMesh = CreateDiscMesh(definition.TileThickness);
             particleProjection = viewRoot.gameObject.AddComponent<IslandParticleProjection>();
@@ -302,11 +349,103 @@ namespace RadioArchipelago.World
             {
                 livingNature = viewRoot.gameObject.AddComponent<IslandLivingNature>();
                 livingNature.Configure(definition, Route);
+                if (definition.FinishTheme == IslandFinishTheme.SnowChimes) RefreshWinterGuests();
+                if (Application.isPlaying && game != null)
+                {
+                    grassField = new IslandGrassField(viewRoot,definition,Route);
+                    tethers = new IslandTethers(viewRoot,islandModel,definition,Route);
+                }
+                Shader.SetGlobalTexture(WeatherMap, Resources.Load<Texture2D>("RadioArchipelago/WeatherField"));
+                Shader.SetGlobalTexture(CloudSea, Resources.Load<Texture2D>("RadioArchipelago/CloudSea"));
             }
+            // Firebloom carries its own banks, gardens, steam and flowing water in the imported model.
+            if (livingNature != null && !HasBakedGardens)
+            {
+                naturalColours = new Material(Shader.Find("RadioArchipelago/Island Surface"))
+                {
+                    name = "Wild gardens and plumage",
+                    hideFlags = HideFlags.DontSave
+                };
+                naturalColours.SetFloat("_Smoothness", .13f);
+                gardens = new IslandRouteGardens(viewRoot, definition, Route, naturalColours);
+                airLight = new IslandAirLight(viewRoot, Route, definition.FinishTheme);
+                water = new IslandWaterDynamics(islandModel, definition);
+                fallSpray = new IslandFallSpray(viewRoot, definition);
+                var rocks = FindIslandMaterial("Rocks");
+                if (definition.FinishTheme == IslandFinishTheme.CoralShore)
+                {
+                    sandstone = new IslandSandstone(islandModel, definition, rocks);
+                    palmClearance = new IslandPalmClearance(islandModel);
+                    palms = new IslandPalmCanopies(viewRoot, definition, naturalColours, FindIslandMaterial("Wood"));
+                    tropicalGardens = new IslandTropicalGardens(viewRoot, definition, Route, naturalColours);
+                }
+                banks = new IslandBanks(viewRoot, definition, rocks, naturalColours);
+                talus = new IslandTalus(islandModel, definition, rocks);
+                if (definition.FinishTheme != IslandFinishTheme.CoralShore || !definition.EnableGroundFinish)
+                    cliffMargins = new IslandCliffMargins(viewRoot, definition, rocks);
+                birds = new IslandSkyParade(viewRoot, definition, Route, GroundHeight, naturalColours);
+            }
+            if (livingNature != null) UpdateNature(definition.StartDistance, 0);
             ApplyParticleBudget();
         }
 
-        public void BindTrack(IReadOnlyList<OriginalTile> tiles)
+        private bool HasBakedGardens => definition.FinishTheme==IslandFinishTheme.Firebloom ||
+            definition.FinishTheme>=IslandFinishTheme.SingingCliffs;
+        private float GroundHeight(float distance) => Route.Evaluate(distance).Position.y;
+
+        private void RefreshWinterGuests()
+        {
+            nextWinterCheck = Time.realtimeSinceStartupAsDouble + 1;
+            var day = DateTime.Today;
+#if UNITY_EDITOR
+            day = previewDay ?? day;
+#endif
+            if (HolidayGuestsToday(day))
+            {
+                winterGuests ??= new WinterGuests(viewRoot, Route);
+            }
+            else if (winterGuests != null)
+            {
+                winterGuests.Dispose();
+                winterGuests = null;
+            }
+        }
+
+        private void UpdateNature(float distance, float dt)
+        {
+            weatherTime += Mathf.Clamp(dt, 0, .1f);
+            bool drums = definition.FinishTheme == IslandFinishTheme.DrumValley;
+            if (definition.FinishTheme>=IslandFinishTheme.StarGrove)
+            {
+                float audio = game != null && game.Map != null ? (float)game.GameTime-game.Map.delayTime : 0;
+                float bpm = definition.FinishTheme switch {
+                    IslandFinishTheme.StarGrove => 135, IslandFinishTheme.SnowChimes => 128,
+                    IslandFinishTheme.SunHarbor => 132, _ => 124 };
+                Shader.SetGlobalVector("_RA_SkyTime", new Vector4(weatherTime, audio*bpm/60f, 0, 0));
+            }
+            Shader.SetGlobalVector(WeatherParams, new Vector4(1, drums ? 0 : (int)definition.FinishTheme, weatherTime, 0));
+            if (drums)
+            {
+                float audio = game != null && game.Map != null ? (float)game.GameTime - game.Map.delayTime : 0;
+                Shader.SetGlobalVector("_RA_DrumTime", new Vector4(weatherTime, audio * 2.2f, 0, 0));
+            }
+            livingNature.UpdatePresentation(distance, dt);
+            if (definition.FinishTheme == IslandFinishTheme.SnowChimes &&
+                Time.realtimeSinceStartupAsDouble >= nextWinterCheck)
+                RefreshWinterGuests();
+            winterGuests?.Tick(distance, weatherTime);
+            if (HasBakedGardens) return;
+            gardens.Tick(distance);
+            var observer = Route.Evaluate(distance).Position;
+            palms?.Tick(observer);
+            tropicalGardens?.Tick(observer);
+            fallSpray.Tick(observer, dt);
+            banks.Tick(observer);
+            cliffMargins?.Tick(observer);
+            birds.Tick(distance, dt);
+        }
+
+        public void BindTrack(IReadOnlyList<RhythmPad> tiles)
         {
             if (game == null || !IsActiveFor(game.Selected?.id)) return;
             EnsureView();
@@ -332,9 +471,8 @@ namespace RadioArchipelago.World
                 var renderer = node.AddComponent<MeshRenderer>();
                 renderer.shadowCastingMode = ShadowCastingMode.On;
                 renderer.receiveShadows = true;
-                // Preserve the recovered white Hold body, line and checkpoint
-                // models through IslandParticleProjection. These references
-                // only own spring/contact state and never draw over that art.
+                // The inlay follows the ceramic surface. Checkpoint pearls
+                // have their own projected mesh and are never landing pads.
                 renderer.enabled = (!span || definition.UnifiedHoldTiles) && source.element.id != 9 && source.element.id != 5 &&
                     !(GroundFinishPath != null && source.element.id == 10);
                 var proxyMaterials = source.element.id == 4 || source.element.id == 6 ? followMaterials :
@@ -347,7 +485,7 @@ namespace RadioArchipelago.World
                 {
                     if (definition.UnifiedHoldTiles)
                         styled = new IslandHoldSurface(Route, definition, start, end, source.element.pos.x,
-                            source.element.pos.y, MeasureHalfWidth(source));
+                            source.element.pos.y, MeasureHalfWidth(source), GroundFinishPath);
                     var mesh = styled != null ? styled.Mesh : CreateSpanMesh(source, MeasureHalfWidth(source));
                     Vector3 pivot = mesh.bounds.center;
                     if (styled != null) pivot = styled.Pivot;
@@ -363,7 +501,7 @@ namespace RadioArchipelago.World
                     if (styled != null)
                     {
                         radioTracer = new IslandRadioHoldTracer(Route, definition, start, end, source.element.pos.x,
-                            source.element.pos.y, styled.Pivot, MeasureHalfWidth(source));
+                            source.element.pos.y, styled.Pivot, MeasureHalfWidth(source), GroundFinishPath);
                         spanMeshes.Add(radioTracer.Mesh);
                         var guide = new GameObject("Island radio Hold tracer");
                         guide.transform.SetParent(node.transform, false);
@@ -383,7 +521,7 @@ namespace RadioArchipelago.World
                     // The finish accepts the entire corridor. Its arrival
                     // platform widens with the lanes; ordinary discs do not.
                     if (source.element.id == 10 && definition.LateralScale != 1)
-                        node.transform.localScale = new Vector3(Mathf.Max(radius, NativeRhythmRules.HorizontalLimit) * definition.LateralScale, 1, radius);
+                        node.transform.localScale = new Vector3(Mathf.Max(radius, JumpPhysics.HorizontalLimit) * definition.LateralScale, 1, radius);
                 }
                 node.SetActive(false);
                 var proxy = new TileProxy { source = source, view = node.transform, start = start, end = end, span = span,
@@ -392,6 +530,23 @@ namespace RadioArchipelago.World
                         (source.element.id != 10 || definition.LateralScale == 1), styledSpan = styled,
                     radioTracer = radioTracer, radioRenderer = radioRenderer };
                 proxies.Add(proxy); proxyBySource[source] = proxy;
+                if (source.GlideStars != null)
+                {
+                    proxy.rideStars = new RideStarView[source.GlideStars.Count];
+                    for (int j = 0; j < proxy.rideStars.Length; ++j)
+                    {
+                        var pick = source.GlideStars[j];
+                        var frame = EvaluatePresentationFrame(definition.StartDistance + pick.z * definition.DistanceScale);
+                        var star = Instantiate(definition.FinishCurrencyPrefab, proxyRoot, false);
+                        star.name = "Glide star " + source.element.sourceIndex + "." + j;
+                        star.SetCamera(stageCamera);
+                        var rest = frame.Position + frame.Right * (pick.x * definition.LateralScale) +
+                            Vector3.up * (definition.TileElevation + .46f - star.LocalVisualBounds.min.y);
+                        star.transform.SetPositionAndRotation(rest, frame.Rotation);
+                        star.gameObject.SetActive(false);
+                        proxy.rideStars[j] = new RideStarView { star = star, rest = rest, scale = star.transform.localScale };
+                    }
+                }
                 if (proxy.round) roundSupports.Add(proxy);
             }
             FitRoundSupports();
@@ -399,16 +554,16 @@ namespace RadioArchipelago.World
             for (int i = 0; i < proxies.Count; i++)
             {
                 var parent = proxies[i].source.transform.parent;
-                var owner = parent != null ? parent.GetComponentInParent<OriginalTile>() : null;
+                var owner = parent != null ? parent.GetComponentInParent<RhythmPad>() : null;
                 if (owner != null && proxyBySource.TryGetValue(owner, out var span) && span.span) proxies[i].parentSpan = span;
             }
             if (particleProjection != null) particleProjection.Bind(tiles);
         }
 
-        private void ConfigureGroundFinish(IReadOnlyList<OriginalTile> tiles)
+        private void ConfigureGroundFinish(IReadOnlyList<RhythmPad> tiles)
         {
             if (!definition.EnableGroundFinish) return;
-            OriginalTile takeoff = null, landing = null;
+            RhythmPad takeoff = null, landing = null;
             for (int i = 0; i < tiles.Count; i++)
             {
                 var tile = tiles[i];
@@ -421,7 +576,12 @@ namespace RadioArchipelago.World
             foreach (var child in landing.GetComponentsInChildren<Transform>(true))
                 if (child.name == "FinalTile01") end = Mathf.Max(end, child.position.z + 2);
             GroundFinishPath = new IslandGroundFinishPath(Route, definition.StartDistance, definition.DistanceScale,
-                definition.TileElevation, takeoff.element.pos.z, landing.element.pos.z, end, definition.FinishExitYaw);
+                definition.TileElevation, takeoff.element.pos.z, landing.element.pos.z, end, definition.FinishTheme);
+            if (livingNature != null && definition.FinishTheme == IslandFinishTheme.CoralShore)
+            {
+                cliffMargins?.Dispose();
+                cliffMargins = new IslandCliffMargins(viewRoot, definition, FindIslandMaterial("Rocks"), GroundFinishPath);
+            }
             var node = new GameObject("Radioarchipelago final ground glade");
             node.transform.SetParent(viewRoot, false);
             // Its world footprint overlaps early laps. Construct it once, but
@@ -433,7 +593,8 @@ namespace RadioArchipelago.World
                 Mathf.Max(34, GroundFinishPath.CoinRunLength), 14,
                 FindIslandMaterial("Terrain"), FindIslandMaterial("Cliffs"),
                 FindIslandMaterial("Grass"), FindIslandMaterial("Foliage"), 71237, definition.FinishTheme,
-                definition.FinishTheme == IslandFinishTheme.MoonCrystalGarden ? FindIslandMaterial("Crystal") : null);
+                definition.FinishTheme == IslandFinishTheme.MoonCrystalGarden ? FindIslandMaterial("Crystal") : null,
+                GroundFinishPath);
         }
 
         private Material FindIslandMaterial(string suffix)
@@ -456,10 +617,21 @@ namespace RadioArchipelago.World
         /// <summary>Airborne contact-height contribution, including TileElevation but excluding the native jump arc.</summary>
         public float GetFlightSurfaceY(Vector3 jumpStart, float jumpDistance, float chartZ)
         {
-            if (GroundFinishPath != null && GroundFinishPath.IsFinalFlight(jumpStart, jumpDistance))
+            if (GroundFinishPath != null && GroundFinishPath.OnApproach(jumpStart.z + jumpDistance))
                 return GroundFinishPath.FlightSurfaceY(jumpStart, jumpDistance, chartZ);
             return IslandFlightElevation.Sample(Elevation, definition.StartDistance, definition.DistanceScale,
                 jumpStart, jumpDistance, chartZ) + definition.TileElevation;
+        }
+
+        public float JumpAdjustment(Vector3 start, float length, float chartZ)
+        {
+            if (GroundFinishPath != null && GroundFinishPath.IsFinalFlight(start, length))
+            {
+                // Keep the native clock and both contacts. Step off the last tile with a low arc.
+                float progress = Mathf.Clamp01((chartZ - start.z) / length);
+                return JumpPhysics.JumpY(0, IslandGroundFinishPath.StepHeight - JumpPhysics.HeightForDistance(length), progress);
+            }
+            return IslandFlightElevation.Boost(length, start.z, chartZ, definition.JumpHeightScale);
         }
 
         private void FitRoundSupports()
@@ -479,7 +651,7 @@ namespace RadioArchipelago.World
             }
             if (definition.UnifiedHoldTiles || definition.UniformRoundTiles)
             {
-                var elements = new MapElement[roundSupports.Count];
+                var elements = new PadNote[roundSupports.Count];
                 for (int i = 0; i < elements.Length; i++) elements[i] = roundSupports[i].source.element;
                 IslandDynamicSupportSpacing.Resolve(Route, definition, elements, preferred, radii, game.Map.forwardSpeed);
             }
@@ -499,9 +671,9 @@ namespace RadioArchipelago.World
             }
         }
 
-        private static bool IsOrdinaryRound(MapElement element) => element.id == 0 || element.id == 1 || element.id == 4;
+        private static bool IsOrdinaryRound(PadNote element) => element.id == 0 || element.id == 1 || element.id == 4;
 
-        /// <summary>View-only copies of the exact native coins whose colliders award rewards.</summary>
+        /// <summary>One winged star for each active finish contact.</summary>
         public void BindFinishCoins(IReadOnlyList<Collider> sourceCoins)
         {
             ClearFinishCoins();
@@ -515,8 +687,8 @@ namespace RadioArchipelago.World
                 var source = sourceCoins[i];
                 if (source == null || !seen.Add(source)) continue;
                 // This is the same Art root deactivated by the authoritative
-                // collection path in OriginalPlayController.
-                var art = source.transform.Find("Node1/Pickable/Art") ?? source.transform.Find("Art");
+                // collection path in IslandRun.
+                var art = source.transform.Find("Art");
                 if (art == null) { UnmappedFinishCoinCount++; continue; }
                 if (definition.FinishCurrencyPrefab != null)
                 {
@@ -637,7 +809,7 @@ namespace RadioArchipelago.World
         }
 
         /// <summary>Shared pose/lifetime for native meshes, independent of the reference renderer.</summary>
-        public bool TryGetVisualState(OriginalTile tile, out float offset, out float planarScale, out bool visible)
+        public bool TryGetVisualState(RhythmPad tile, out float offset, out float planarScale, out bool visible)
         {
             if (tile != null && proxyBySource.TryGetValue(tile, out var proxy) && proxy.view != null)
             {
@@ -650,10 +822,10 @@ namespace RadioArchipelago.World
             return false;
         }
 
-        public bool TryGetTileVisualState(OriginalTile tile, out bool visible, out float surfaceOffset, out float planarScale)
+        public bool TryGetTileVisualState(RhythmPad tile, out bool visible, out float surfaceOffset, out float planarScale)
             => TryGetVisualState(tile, out surfaceOffset, out planarScale, out visible);
 
-        public bool TryGetTileVisualPivot(OriginalTile tile, out Vector3 worldPivot)
+        public bool TryGetTileVisualPivot(RhythmPad tile, out Vector3 worldPivot)
         {
             if (tile != null && proxyBySource.TryGetValue(tile, out var proxy) && proxy.view != null)
             {
@@ -665,7 +837,7 @@ namespace RadioArchipelago.World
         }
 
         /// <summary>The complete fixed ceramic spine; ride progress never shortens its mesh.</summary>
-        public bool TryGetHoldDrawRange(OriginalTile tile, out float begin, out float end)
+        public bool TryGetHoldDrawRange(RhythmPad tile, out float begin, out float end)
         {
             if (tile != null && proxyBySource.TryGetValue(tile, out var proxy) && proxy.styledSpan != null)
             {
@@ -676,7 +848,7 @@ namespace RadioArchipelago.World
             return false;
         }
 
-        public bool TryGetHoldSupportRange(OriginalTile tile, out float start, out float end, out float capRadius)
+        public bool TryGetHoldSupportRange(RhythmPad tile, out float start, out float end, out float capRadius)
         {
             if (tile != null && proxyBySource.TryGetValue(tile, out var proxy) && proxy.styledSpan != null)
             {
@@ -687,7 +859,7 @@ namespace RadioArchipelago.World
             return false;
         }
 
-        public bool TryGetHoldTracerGeometry(OriginalTile tile, out Vector3 lineStart, out Vector3 lineEnd,
+        public bool TryGetHoldTracerGeometry(RhythmPad tile, out Vector3 lineStart, out Vector3 lineEnd,
             out Vector3 markerCenter, out float progressChartZ, out bool visible)
         {
             if (tile != null && proxyBySource.TryGetValue(tile, out var proxy) && proxy.radioTracer != null && proxy.radioRenderer != null)
@@ -705,7 +877,7 @@ namespace RadioArchipelago.World
         }
 
         /// <summary>Actual retained mesh center vertices, without allocating a Mesh.vertices copy.</summary>
-        public bool TryGetHoldGeometryCenters(OriginalTile tile, out Vector3 head, out Vector3 tail)
+        public bool TryGetHoldGeometryCenters(RhythmPad tile, out Vector3 head, out Vector3 tail)
         {
             if (tile != null && proxyBySource.TryGetValue(tile, out var proxy) && proxy.styledSpan != null && proxy.view != null)
             {
@@ -740,7 +912,7 @@ namespace RadioArchipelago.World
             }
         }
 
-        private static float MeasureRadius(OriginalTile tile)
+        private static float MeasureRadius(RhythmPad tile)
         {
             var colliders = tile.GetComponentsInChildren<Collider>(true);
             float radius = IslandSupportSpacing.NativeJumpRadius;
@@ -749,7 +921,7 @@ namespace RadioArchipelago.World
             return radius;
         }
 
-        private static float MeasureHalfWidth(OriginalTile tile)
+        private static float MeasureHalfWidth(RhythmPad tile)
         {
             var colliders = tile.GetComponentsInChildren<Collider>(true);
             float halfWidth = .62f;
@@ -763,7 +935,7 @@ namespace RadioArchipelago.World
             EnsureView();
             if (courierBinding.child != courier)
             {
-                ResetFinishDeparture();
+                Celebration.Reset();
                 RestoreBinding(ref courierBinding, game.Actor);
                 courierBinding = Capture(courier);
                 courierRenderers = courier.GetComponentsInChildren<Renderer>(true);
@@ -777,6 +949,7 @@ namespace RadioArchipelago.World
                 {
                     RestoreBinding(ref lightingBinding, game.Actor);
                     lightingBinding = Capture(lighting);
+                    courierLighting = lighting.GetComponent<CourierLightingRig>();
                 }
                 lighting.SetParent(actorAnchor, false);
                 ApplyLocal(lightingBinding);
@@ -809,58 +982,29 @@ namespace RadioArchipelago.World
 
         public void RestoreCourierParent(Transform actor)
         {
-            ResetFinishDeparture();
+            Celebration.Reset();
+            angelWings?.Hide();
             RestoreBinding(ref courierBinding, actor);
             RestoreBinding(ref lightingBinding, actor);
+            courierLighting = null;
             courierMotion = null;
         }
 
-        private void ResetFinishDeparture()
+        internal void RestartLap()
         {
-            if (courierBinding.child != null)
+            closeCamera.Reset();
+            angelWings?.Hide();
+            cameraReady=false;
+            foreach(var proxy in proxies)
             {
-                if (finishDeparture.Started) courierBinding.child.localScale = departureCourierBaseScale;
-                if (departureCourierHidden && departureCourierWasActive) courierBinding.child.gameObject.SetActive(true);
-            }
-            finishDeparture.Reset();
-            departureStartFrame = -1;
-            departureCourierHidden = departureCourierWasActive = false;
-            departureCourierBaseScale = Vector3.one;
-            departureOffset = Vector3.zero;
-        }
-
-        private void AdvanceFinishDeparture(bool nativeFinishReached, int collectedCoins, Vector3 start,
-            Quaternion heading, float deltaTime, int frameNumber)
-        {
-            if (finishDeparture.TryBegin(nativeFinishReached, collectedCoins, start, heading))
-            {
-                departureStartFrame = frameNumber;
-                departureCourierWasActive = courierBinding.child != null && courierBinding.child.gameObject.activeSelf;
-                // Binding preserves the native restoration scale before the
-                // game applies its island scale. Depart from the actual current
-                // bound presentation, not that earlier native snapshot.
-                departureCourierBaseScale = courierBinding.child != null ? courierBinding.child.localScale : Vector3.one;
-                if (stageCamera != null)
-                {
-                    departureCameraPosition = stageCamera.transform.position;
-                    departureCameraRotation = stageCamera.transform.rotation;
-                }
-                courierMotion?.PlayFinishDeparture();
-            }
-            // The trigger-frame delta elapsed before takeoff. Exclude that
-            // entire frame, including any second UpdatePresentation call, then
-            // retain normal hitch-aware advancement on subsequent frames.
-            if (frameNumber != departureStartFrame) finishDeparture.Tick(deltaTime);
-        }
-
-        private void ApplyFinishDepartureCourier()
-        {
-            if (courierBinding.child == null) return;
-            courierBinding.child.localScale = departureCourierBaseScale * finishDeparture.VisualScale;
-            if (finishDeparture.Complete && !departureCourierHidden)
-            {
-                courierBinding.child.gameObject.SetActive(false);
-                departureCourierHidden = true;
+                proxy.spring=SpringMode.Rest;
+                proxy.elapsed=proxy.offset=proxy.releaseFrom=0;
+                proxy.wasSupported=proxy.wasConsumed=false;
+                proxy.scale=1;
+                proxy.styledSpan?.Advance(proxy.start);
+                proxy.radioTracer?.Advance(proxy.start);
+                if(proxy.rideStars==null) continue;
+                foreach(var star in proxy.rideStars) star.rise=0;
             }
         }
 
@@ -870,7 +1014,7 @@ namespace RadioArchipelago.World
             float distance = definition.StartDistance + position.z * definition.DistanceScale;
             if (finishGlade != null && GroundFinishPath != null)
             {
-                bool showGlade = GroundFinishPath.ShouldPresentGlade(position.z, definition.VisibleAhead);
+                bool showGlade = !game.Endless && GroundFinishPath.ShouldPresentGlade(position.z, definition.VisibleAhead);
                 if (finishGlade.gameObject.activeSelf != showGlade) finishGlade.gameObject.SetActive(showGlade);
             }
             var frame = EvaluatePresentationFrame(distance);
@@ -879,9 +1023,11 @@ namespace RadioArchipelago.World
             if (animationFrame != Time.frameCount)
             {
                 animationFrame = Time.frameCount;
-                if (game.Phase != ClonePhase.Paused) animationDt = Mathf.Min(Time.unscaledDeltaTime, .1f);
+                if (game.Phase != RunPhase.Paused) animationDt = Mathf.Min(Time.unscaledDeltaTime, .1f);
             }
-            if (livingNature != null) livingNature.UpdatePresentation(distance, animationDt);
+            if (livingNature != null) UpdateNature(distance, animationDt);
+            if (finishGlade != null && finishGlade.isActiveAndEnabled && animationDt > 0)
+                finishGlade.TickButterflies(weatherTime);
             float ahead = position.z + definition.VisibleAhead / Mathf.Max(.01f, definition.DistanceScale);
             float behind = position.z - definition.VisibleBehind / Mathf.Max(.01f, definition.DistanceScale);
             float holdExitGrace = HoldExitGrace;
@@ -896,6 +1042,7 @@ namespace RadioArchipelago.World
                 if (proxy.source == null || proxy.view == null) continue;
                 TickSpring(proxy, animationDt);
                 bool visible = proxy.start <= ahead && proxy.end >= behind || game.Support == proxy.source;
+                if (game.Endless && proxy.source.element.id==10) visible=false;
                 bool completing = proxy.spring == SpringMode.Hit || proxy.spring == SpringMode.Release;
                 if (completing && proxy.start <= ahead) visible = true;
                 if (proxy.spring == SpringMode.Finished) visible = false;
@@ -904,6 +1051,7 @@ namespace RadioArchipelago.World
                 // course on a later geometric lap, even after a slow frame.
                 if (proxy.span && proxy.source.consumed && proxy.end + holdExitGrace < position.z && game.Support != proxy.source) visible = false;
                 if (proxy.view.gameObject.activeSelf != visible) proxy.view.gameObject.SetActive(visible);
+                if (proxy.rideStars != null) TickRideStars(proxy, position.z, animationDt);
                 if (proxy.span && visible)
                 {
                     if (proxy.styledSpan != null) VisibleUnifiedHoldBodies++;
@@ -945,24 +1093,42 @@ namespace RadioArchipelago.World
             if (game.IslandIsInFlight)
                 actorBase.y = GetFlightSurfaceY(game.IslandJumpStart, game.IslandJumpDistance, position.z) - definition.TileElevation;
             else actorBase.y += VisualFinishHoverOffset;
-            float jumpBoost = game.IslandIsInFlight ? IslandFlightElevation.Boost(game.IslandJumpDistance,
-                game.IslandJumpStart.z, position.z, definition.JumpHeightScale) : 0;
+            float jumpBoost = game.IslandIsInFlight ? JumpAdjustment(game.IslandJumpStart,
+                game.IslandJumpDistance, position.z) : 0;
             VisualJumpBoost = jumpBoost;
             actorAnchor.SetPositionAndRotation(actorBase + frame.Right * lateral + Vector3.up * (position.y + jumpBoost + definition.TileElevation + ActorSurfaceOffset), frame.Rotation);
-            AdvanceFinishDeparture(GroundFinishPath != null && game.WinSequence, game.CollectedCoins,
-                actorAnchor.position, frame.Rotation, animationDt > 0 ? Time.unscaledDeltaTime : 0, Time.frameCount);
-            if (finishDeparture.Started)
+            if (grassField != null)
             {
-                departureOffset = finishDeparture.Position - actorAnchor.position;
-                actorAnchor.SetPositionAndRotation(finishDeparture.Position, finishDeparture.Rotation);
-                ApplyFinishDepartureCourier();
-                // The hero moves away from this final camera pose rather than
-                // dragging the camera with its presentation-only departure.
-                if (stageCamera != null) stageCamera.transform.SetPositionAndRotation(departureCameraPosition, departureCameraRotation);
+                var at = actorAnchor.position;
+                bool playing = game.Phase == RunPhase.Playing && !game.WinSequence;
+                Shader.SetGlobalVector(CourierPosition,new Vector4(at.x,at.y,at.z,playing ? 1 : 0));
+                landingPulse.w = Mathf.Min(100,landingPulse.w+animationDt);
+                if (landedThisFrame && playing)
+                {
+                    landingPulse = new Vector4(at.x,at.y,at.z,0);
+                    grassField.Land();
+                }
+                landedThisFrame = false;
+                Shader.SetGlobalVector(LandingPulse,landingPulse);
+                grassField.Tick(at,animationDt);
+                tethers.Tick(at,animationDt);
+            }
+            if (Celebration.TryBegin(game.WinSequence, game.RunStarCount, actorAnchor.position, frame.Rotation, Time.frameCount))
+            {
+                courierMotion?.SetFacing(0);
+                courierMotion?.PlayIdle();
+                if (courierBinding.child != null && stageCamera != null)
+                    Celebration.FrameCourier(viewRoot,courierBinding.child,courierRenderers,stageCamera,
+                        GroundFinishPath?.GroundHeight ?? actorAnchor.position.y - JumpPhysics.GroundOffset);
+            }
+            if (Celebration.Started)
+            {
+                Celebration.Advance(animationDt > 0 ? Time.unscaledDeltaTime : 0, Time.frameCount);
+                Celebration.Present(actorAnchor, stageCamera, VisualFinishHoverOffset);
                 cameraPoseRequested = false;
-                Vector3 departureCenter = actorAnchor.position + Vector3.up;
-                clearViewActor = new Vector4(departureCenter.x, departureCenter.y, departureCenter.z,
-                    departureCourierHidden ? 0 : 1.8f);
+                var center = actorAnchor.position + Vector3.up;
+                clearViewActor = new Vector4(center.x, center.y, center.z, 1.8f);
+                clearViewLanding = Vector4.zero;
                 return;
             }
             if (stageCamera == null) return;
@@ -978,14 +1144,14 @@ namespace RadioArchipelago.World
             for (int side = -1; side <= 1; side += 2)
                 for (int front = -1; front <= 1; front += 2)
                     for (int top = 0; top <= 1; top++)
-                        cameraEnvelope[cameraEnvelopeCount++] = frame.Position + frame.Right * (side * (3.4f + NativeRhythmRules.HorizontalLimit * (definition.LateralScale - 1))) +
+                        cameraEnvelope[cameraEnvelopeCount++] = frame.Position + frame.Right * (side * (3.4f + JumpPhysics.HorizontalLimit * (definition.LateralScale - 1))) +
                             frame.Tangent * (front * .75f) + Vector3.up * (definition.TileElevation + (top == 0 ? -.1f : 5.25f));
             float preview = Mathf.Max(18.4f, definition.CameraLookAhead);
             for (int sample = 0; sample <= 7; sample++)
             {
                 var corridor = EvaluatePresentationFrame(distance + preview * sample / 7);
                 for (int side = -1; side <= 1; side += 2)
-                    cameraEnvelope[cameraEnvelopeCount++] = corridor.Position + corridor.Right * (side * (2.2f + NativeRhythmRules.HorizontalLimit * (definition.LateralScale - 1))) + Vector3.up * definition.TileElevation;
+                    cameraEnvelope[cameraEnvelopeCount++] = corridor.Position + corridor.Right * (side * (2.2f + JumpPhysics.HorizontalLimit * (definition.LateralScale - 1))) + Vector3.up * definition.TileElevation;
             }
             TileProxy next = null;
             for (int i = 0; i < proxies.Count; i++)
@@ -1036,7 +1202,7 @@ namespace RadioArchipelago.World
                     EvaluatePresentationFrame(cameraRouteDistance + definition.CameraHeadingLead), cameraLateral, definition.CameraBackDistance,
                     definition.CameraHeight, definition.CameraLookAhead, definition.CameraFocusHeight,
                     definition.CameraSmoothing,
-                    game != null && game.Phase == ClonePhase.Paused ? 0 : Time.unscaledDeltaTime, immediate || !cameraReady);
+                    game != null && game.Phase == RunPhase.Paused ? 0 : Time.unscaledDeltaTime, immediate || !cameraReady);
                 CameraRigAnchor = pose.Anchor;
                 framedCameraTarget = smoothedCameraPosition = pose.Position;
                 desiredCameraRotation = smoothedCameraRotation = pose.Rotation;
@@ -1076,10 +1242,19 @@ namespace RadioArchipelago.World
         private void LateUpdate()
         {
             if (rooftopMotion != null)
-                rooftopMotion.Tick(game != null && game.Phase == ClonePhase.Paused ? 0 : Mathf.Min(Time.unscaledDeltaTime, .1f));
-            if (game != null && game.Actor != null && (game.Phase == ClonePhase.Dead || game.WinSequence))
+                rooftopMotion.Tick(game != null && game.Phase == RunPhase.Paused ? 0 : Mathf.Min(Time.unscaledDeltaTime, .1f));
+            if (game != null && game.Actor != null && (game.Phase == RunPhase.Dead || game.WinSequence))
                 UpdatePresentation(game.Actor.position, false);
             ApplyCamera(false);
+            if (stageCamera && courierLighting) courierLighting.AimAtViewer(stageCamera.transform);
+            if (angelWings != null)
+            {
+                if (game && game.IslandIsInFlight && !game.WinSequence &&
+                    (game.Phase == RunPhase.Playing || game.Phase == RunPhase.Paused) &&
+                    courierMotion && courierMotion.IsAirTurn)
+                    angelWings.Present(courierMotion, game.JumpPercent);
+                else angelWings.Hide();
+            }
             UpdateCameraReveal();
             TickFinishCoins();
             if (particleProjection != null)
@@ -1098,7 +1273,9 @@ namespace RadioArchipelago.World
             Shader.SetGlobalVector(ClearViewLandingId, clearViewLanding);
             // The ground and cobbled road always remain opaque. Only scenery
             // above them can obscure the courier or the next support.
-            Shader.SetGlobalFloat(ClearViewFloorId, .35f);
+            float floor = Celebration.Started && GroundFinishPath != null
+                ? GroundFinishPath.GroundHeight + .12f : .35f;
+            Shader.SetGlobalFloat(ClearViewFloorId, floor);
         }
 
         private void ApplyParticleBudget()
@@ -1120,6 +1297,7 @@ namespace RadioArchipelago.World
             bool missedMarker = proxy.source.element.id == 5 && game.Actor != null &&
                 Mathf.Abs(game.Actor.position.z - proxy.source.initialZ) >= .8f;
             bool hit = consumed && !proxy.wasConsumed && !missedMarker;
+            if (hit && proxy.source.element.id != 5 && proxy.source.element.id != 9) landedThisFrame=true;
             bool supported = game.Support == proxy.source;
             if (supported && !proxy.wasSupported)
             { proxy.spring = SpringMode.Held; proxy.elapsed = 0; }
@@ -1150,7 +1328,7 @@ namespace RadioArchipelago.World
             }
         }
 
-        private Mesh CreateSpanMesh(OriginalTile source, float halfWidth)
+        private Mesh CreateSpanMesh(RhythmPad source, float halfWidth)
         {
             float start = source.element.pos.z;
             float end = Mathf.Max(start + .1f, source.segment.endZ);
@@ -1167,7 +1345,7 @@ namespace RadioArchipelago.World
             for (int i = 0; i <= steps; i++)
             {
                 float z = Mathf.Lerp(start, end, (float)i / steps);
-                var frame = Route.Evaluate(definition.StartDistance + z * definition.DistanceScale);
+                var frame = EvaluatePresentationFrame(definition.StartDistance + z * definition.DistanceScale);
                 Vector3 center = frame.Position + frame.Right * x + Vector3.up * (source.element.pos.y + definition.TileElevation);
                 for (int j = 0; j < 8; j++)
                 {
@@ -1212,6 +1390,7 @@ namespace RadioArchipelago.World
             float bevel = Mathf.Min(.075f, thickness * .24f);
             var vertices = new Vector3[sides * rings + 2];
             var uv = new Vector2[vertices.Length];
+            var profile = new Vector2[vertices.Length];
             float[] radii = { .88f, .965f, 1f, 1f, .965f, .88f };
             float[] heights = { -thickness, -thickness + bevel * .33f, -thickness + bevel, -bevel, -bevel * .33f, 0f };
             var body = new List<int>(sides * 18);
@@ -1224,10 +1403,13 @@ namespace RadioArchipelago.World
                     int index = ring * sides + i;
                     vertices[index] = new Vector3(Mathf.Cos(a) * radii[ring], heights[ring], Mathf.Sin(a) * radii[ring]);
                     uv[index] = new Vector2(vertices[index].x * .5f + .5f, vertices[index].z * .5f + .5f);
+                    profile[index] = new Vector2(0, 1 + heights[ring] / thickness);
                 }
             int bottom = sides * rings, center = bottom + 1;
             vertices[bottom] = Vector3.down * thickness;
             vertices[center] = Vector3.zero;
+            uv[bottom] = uv[center] = new Vector2(.5f, .5f);
+            profile[center] = Vector2.up;
             for (int i = 0; i < sides; i++)
             {
                 int next = (i + 1) % sides;
@@ -1237,7 +1419,7 @@ namespace RadioArchipelago.World
                 top.Add(center); top.Add((rings - 1) * sides + next); top.Add((rings - 1) * sides + i);
             }
             var mesh = new Mesh { name = "Island beveled circular support" };
-            mesh.vertices = vertices; mesh.uv = uv; mesh.subMeshCount = 3;
+            mesh.vertices = vertices; mesh.uv = uv; mesh.uv2 = profile; mesh.subMeshCount = 3;
             mesh.SetTriangles(body, 0); mesh.SetTriangles(top, 1); mesh.SetTriangles(trim, 2);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
             return mesh;
@@ -1245,11 +1427,20 @@ namespace RadioArchipelago.World
 
         private void CreateMaterials()
         {
-            stone = CreateMaterial("Island tile ceramic", new Color(.35f, .48f, .47f), .15f);
-            brass = CreateMaterial("Island tile brass rim", new Color(.81f, .63f, .30f), .55f);
-            blue = CreateMaterial("Island jump glaze", new Color(.48f, .80f, .79f), .08f);
-            coral = CreateMaterial("Island glide glaze", new Color(.92f, .58f, .42f), .08f);
-            glow = CreateMaterial("Island checkpoint pearl", new Color(.96f, .88f, .65f), .18f);
+            var shader = Resources.Load<Shader>("RadioArchipelago/IslandPorcelain");
+            if (shader == null) throw new InvalidOperationException("The island porcelain shader is missing.");
+            Color lagoon = definition.FinishTheme switch
+            {
+                IslandFinishTheme.CoralShore => new Color(.21f, .85f, .91f),
+                IslandFinishTheme.MoonCrystalGarden => new Color(.39f, .90f, .93f),
+                IslandFinishTheme.AmberAutumn => new Color(.28f, .86f, .81f),
+                _ => new Color(.31f, .87f, .80f)
+            };
+            stone = CreateMaterial(shader, "Island tile ceramic", new Color(.15f, .43f, .47f), TileFinish.Ceramic);
+            brass = CreateMaterial(shader, "Island tile brass rim", new Color(.99f, .72f, .29f), TileFinish.Brass);
+            blue = CreateMaterial(shader, "Island jump glaze", lagoon, TileFinish.Glaze);
+            coral = CreateMaterial(shader, "Island glide glaze", new Color(1f, .58f, .45f), TileFinish.Glaze);
+            glow = CreateMaterial(shader, "Island checkpoint pearl", new Color(1f, .89f, .52f), TileFinish.Glaze);
             jumpMaterials = new[] { stone, blue, brass };
             followMaterials = new[] { stone, coral, brass };
             pointMaterials = new[] { brass, glow, brass };
@@ -1264,31 +1455,50 @@ namespace RadioArchipelago.World
             }
         }
 
-        private Material CreateMaterial(string name, Color color, float metallic)
+        private enum TileFinish { Glaze, Ceramic, Brass }
+
+        private static Material CreateMaterial(Shader shader, string name, Color color, TileFinish finish)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (shader == null) throw new InvalidOperationException("Island tile supports require a lit shader.");
-            var material = new Material(shader) { name = name };
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
-            else material.color = color;
-            if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic);
-            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", .48f);
-            if (material.HasProperty("_EmissionColor"))
-            {
-                material.DisableKeyword("_EMISSION");
-                material.SetColor(EmissionColorId, Color.black);
-            }
+            var material = new Material(shader) { name = name, hideFlags = HideFlags.DontSave };
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Finish", (float)finish);
             return material;
+        }
+
+        private void TickRideStars(TileProxy proxy, float playerZ, float dt)
+        {
+            for (int j = 0; j < proxy.rideStars.Length; ++j)
+            {
+                var pickup = proxy.source.GlideStars[j];
+                var view = proxy.rideStars[j];
+                float dz = pickup.z - playerZ;
+                bool show = pickup.collected ? view.rise < 1 : dz >= -.46f && dz <= 15f;
+                if (view.star.gameObject.activeSelf != show) view.star.gameObject.SetActive(show);
+                if (!show) continue;
+                float phase = pickup.z * 1.83f;
+                if (pickup.collected) view.rise = Mathf.Min(1, view.rise + dt * 5.5f);
+                float height = pickup.collected ? .86f * view.rise : .055f * Mathf.Sin(weatherTime * 5 + phase);
+                float size = pickup.collected ? 1f - view.rise * view.rise : Mathf.SmoothStep(0, 1, (15 - dz) * .5f);
+                view.star.transform.position = view.rest + Vector3.up * height;
+                view.star.transform.localScale = view.scale * size;
+                view.star.Tick(weatherTime, phase);
+            }
         }
 
         private void ClearProxies()
         {
-            ResetFinishDeparture();
+            Celebration.Reset();
             ClearFinishCoins();
             if (particleProjection != null) particleProjection.Clear();
             if (finishGlade != null) Release(finishGlade.gameObject);
             finishGlade = null; GroundFinishPath = null;
-            for (int i = 0; i < proxies.Count; i++) if (proxies[i].view != null) Release(proxies[i].view.gameObject);
+            for (int i=0;i<proxies.Count;i++)
+            {
+                if (proxies[i].view!=null) Release(proxies[i].view.gameObject);
+                if (proxies[i].rideStars != null)
+                    foreach (var view in proxies[i].rideStars)
+                        if (view.star != null) Release(view.star.gameObject);
+            }
             proxies.Clear();
             roundSupports.Clear(); MinimumRoundSupportRadius = VisibleRoundOverlapCount = 0;
             visibleRoundSupports.Clear(); MinVisibleLandingRadius = 0;
@@ -1338,11 +1548,52 @@ namespace RadioArchipelago.World
             ClearProxies();
             if (particleProjection != null) particleProjection.Dispose();
             particleProjection = null;
+            if (livingNature != null) Shader.SetGlobalVector(WeatherParams, Vector4.zero);
+            if (grassField != null)
+            {
+                grassField.Dispose(); grassField=null;
+                tethers?.Dispose(); tethers=null;
+                landedThisFrame=false;
+                landingPulse=new Vector4(0,0,0,100);
+                Shader.SetGlobalVector(CourierPosition,Vector4.zero);
+                Shader.SetGlobalVector(LandingPulse,landingPulse);
+            }
+            weatherTime = 0;
+            winterGuests?.Dispose();
+            winterGuests = null;
+            birds?.Dispose();
+            birds = null;
+            gardens?.Dispose();
+            gardens = null;
+            palms?.Dispose();
+            palms = null;
+            palmClearance?.Dispose();
+            palmClearance = null;
+            tropicalGardens?.Dispose();
+            tropicalGardens = null;
+            sandstone?.Dispose();
+            sandstone = null;
+            airLight?.Dispose();
+            airLight = null;
+            fallSpray?.Dispose();
+            fallSpray = null;
+            banks?.Dispose();
+            banks = null;
+            water?.Dispose();
+            water = null;
+            talus?.Dispose();
+            talus = null;
+            cliffMargins?.Dispose();
+            cliffMargins = null;
+            Release(naturalColours);
+            naturalColours = null;
             livingNature = null;
             rooftopMotion?.Dispose();
             rooftopMotion = null;
             closeCamera.Reset();
             appliedParticleBudget = -1;
+            angelWings?.Dispose();
+            angelWings = null;
             if (viewRoot != null) Release(viewRoot.gameObject);
             viewRoot = proxyRoot = actorAnchor = islandModel = null;
             courierRenderers = Array.Empty<Renderer>();

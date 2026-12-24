@@ -27,7 +27,8 @@ namespace RadioArchipelago.World
         public float ProgressChartZ => progress;
 
         public IslandHoldSurface(IslandRoute route, IslandStageDefinition definition,
-            float start, float end, float lane, float chartY, float radius)
+            float start, float end, float lane, float chartY, float radius,
+            IslandGroundFinishPath finish = null)
         {
             this.route = route; this.definition = definition; this.start = start;
             this.end = Mathf.Max(start + .05f, end); this.lane = lane * definition.LateralScale; this.chartY = chartY;
@@ -35,14 +36,28 @@ namespace RadioArchipelago.World
             steps = Mathf.Max(2, Mathf.CeilToInt((this.end - start) * definition.DistanceScale / .35f));
             contour = 2 * steps + 2 * CapSteps;
             vertices = new Vector3[contour * Layers + 4]; uv = new Vector2[vertices.Length];
-            startHeight = route.Evaluate(definition.StartDistance + start * definition.DistanceScale).Position.y;
-            endHeight = route.Evaluate(definition.StartDistance + this.end * definition.DistanceScale).Position.y;
+            startHeight = finish != null ? finish.SurfaceY(start) - definition.TileElevation :
+                route.Evaluate(definition.StartDistance + start * definition.DistanceScale).Position.y;
+            endHeight = finish != null ? finish.SurfaceY(this.end) - definition.TileElevation :
+                route.Evaluate(definition.StartDistance + this.end * definition.DistanceScale).Position.y;
             Mesh = new Mesh { name = "Island glazed rounded ride", indexFormat = vertices.Length > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             progress = start;
             WriteVertices(start);
             Mesh.vertices = vertices; Mesh.RecalculateBounds(); Pivot = Mesh.bounds.center;
             WriteVertices(start);
             Mesh.vertices = vertices; Mesh.uv = uv;
+            // Keep UV0.y as chart progress for terrain checks. UV1 describes the
+            // straight spine's half-length in radii and the normalized lip height.
+            float halfSpine = (this.end - start) * definition.DistanceScale / (2 * this.radius);
+            float thickness = Mathf.Max(.05f, definition.TileThickness);
+            float bevelFraction = Mathf.Min(.075f / thickness, .24f);
+            var profile = new Vector2[vertices.Length];
+            float[] heights = { 0, bevelFraction / 3, bevelFraction, 1 - bevelFraction, 1 - bevelFraction / 3, 1 };
+            for (int i = 0; i < contour * Layers; i++)
+                profile[i] = new Vector2(halfSpine, heights[i / contour]);
+            profile[contour * Layers] = profile[contour * Layers + 1] = new Vector2(halfSpine, 0);
+            profile[contour * Layers + 2] = profile[contour * Layers + 3] = new Vector2(halfSpine, 1);
+            Mesh.uv2 = profile;
             var body = new List<int>(); var top = new List<int>(); var trim = new List<int>();
             for (int layer = 0; layer < Layers - 1; layer++)
                 for (int i = 0; i < contour; i++)

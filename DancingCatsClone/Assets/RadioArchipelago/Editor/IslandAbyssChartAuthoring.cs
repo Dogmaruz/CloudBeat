@@ -4,8 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using DancingCats.Clone;
-using DancingCats.Clone.Editor;
+using CloudBeat.Game;
+using CloudBeat.Game.Editor;
 using RadioArchipelago.World;
 using UnityEngine;
 
@@ -52,8 +52,8 @@ namespace RadioArchipelago.Editor
         {
             if (repairFullSupportLanes && !requireUniformRounds)
                 throw new ArgumentException("Full-support lane repair requires the strict full-size round policy.", nameof(repairFullSupportLanes));
-            MapTimeline original = JsonUtility.FromJson<MapTimeline>(sourceChartJson);
-            MapTimeline chart = JsonUtility.FromJson<MapTimeline>(sourceChartJson);
+            Beatmap original = JsonUtility.FromJson<Beatmap>(sourceChartJson);
+            Beatmap chart = JsonUtility.FromJson<Beatmap>(sourceChartJson);
             var source = JsonUtility.FromJson<IslandElevationProfile.Document>(sourceElevationJson);
             var routeDocument = JsonUtility.FromJson<RouteDocument>(routeJson);
             if (chart?.elements == null || chart.segments == null || routeDocument?.points == null || !routeDocument.closed)
@@ -137,12 +137,12 @@ namespace RadioArchipelago.Editor
             return new Result { ChartJson = chartJson, ElevationJson = elevationJson, Report = report };
         }
 
-        internal static IslandElevationProfile.Document FlattenSpans(MapTimeline map,
+        internal static IslandElevationProfile.Document FlattenSpans(Beatmap map,
             IslandElevationProfile.Document source, float startDistance, float distanceScale, Report report, float capGuard=0)
             => FlattenSpansWithConditioning(map, source, startDistance, distanceScale, report, capGuard, 0);
 
         /// <summary>Optional Editor-only station conditioning; legacy entry and default output remain unchanged.</summary>
-        internal static IslandElevationProfile.Document FlattenSpansWithConditioning(MapTimeline map,
+        internal static IslandElevationProfile.Document FlattenSpansWithConditioning(Beatmap map,
             IslandElevationProfile.Document source, float startDistance, float distanceScale, Report report,
             float capGuard, float minimumStationSeparation)
         {
@@ -154,7 +154,7 @@ namespace RadioArchipelago.Editor
             if (!source.closed) throw new InvalidDataException("Abyss height authoring requires a closed profile.");
             double length = source.length;
             var pieces = new List<Interval>();
-            foreach (MapSegment segment in map.segments)
+            foreach (BeatPhrase segment in map.segments)
             {
                 if (segment == null || segment.kind != "Hold" && segment.kind != "Follow") continue;
                 double span = ((double)segment.endZ - segment.z) * distanceScale;
@@ -381,11 +381,11 @@ namespace RadioArchipelago.Editor
             return document;
         }
 
-        internal static void PromoteMovingRounds(MapTimeline map, IslandRoute route,
+        internal static void PromoteMovingRounds(Beatmap map, IslandRoute route,
             float startDistance, float distanceScale, Report report, float lateralScale = 1, bool requireUniformRounds = false)
         {
             ValidateCoordinates(startDistance, distanceScale);
-            MapSegment[] nodes = map.segments.Where(s => s != null && s.kind != "Theme").OrderBy(s => s.audioTime).ToArray();
+            BeatPhrase[] nodes = map.segments.Where(s => s != null && s.kind != "Theme").OrderBy(s => s.audioTime).ToArray();
             var settings = new IslandDynamicSupportSpacing.Settings(startDistance, distanceScale, 35, 4, map.forwardSpeed, lateralScale);
             var opening = new HashSet<int>(nodes.Where(Round).Take(5).Select(s => s.sourceIndex));
             if (requireUniformRounds)
@@ -395,9 +395,9 @@ namespace RadioArchipelago.Editor
                 // A source chart may already contain native moving runs. Keep
                 // safe runs, but restore an unsafe one to its exact impact lane
                 // before selecting further movers. Timing and native bodies stay intact.
-                foreach (MapSegment node in nodes)
+                foreach (BeatPhrase node in nodes)
                 {
-                    MapElement e = map.elements[node.sourceIndex];
+                    PadNote e = map.elements[node.sourceIndex];
                     if (!Round(node) || e.updateType != 3 || !opening.Contains(node.sourceIndex) &&
                         IslandDynamicSupportSpacing.CanKeepRadius(route, settings, map.elements, node.sourceIndex, IslandSupportSpacing.NativeJumpRadius)) continue;
                     Vector3 at = e.pos; at.x = ChartRouteComposer.LandingX(e);
@@ -408,7 +408,7 @@ namespace RadioArchipelago.Editor
             var eligible = new List<int>();
             for (int i = 1; i + 1 < nodes.Length; i++)
             {
-                MapSegment s = nodes[i]; MapElement e = map.elements[s.sourceIndex];
+                BeatPhrase s = nodes[i]; PadNote e = map.elements[s.sourceIndex];
                 if (requireUniformRounds && opening.Contains(s.sourceIndex) ||
                     !Round(nodes[i - 1]) || !Round(s) || !Round(nodes[i + 1]) || e.id != 0 && e.id != 1 ||
                     e.updateType != 0 && e.updateType != 3 || s.elementIndices == null || s.elementIndices.Length != 1 ||
@@ -423,7 +423,7 @@ namespace RadioArchipelago.Editor
             foreach (int i in eligible.OrderBy(i => Hash(nodes[i].sourceIndex)))
             {
                 if (count >= wanted) break;
-                MapSegment segment = nodes[i]; MapElement e = map.elements[segment.sourceIndex];
+                BeatPhrase segment = nodes[i]; PadNote e = map.elements[segment.sourceIndex];
                 if (e.updateType == 3) continue;
                 float previous = ExitX(map, nodes[i - 1]), next = ChartRouteComposer.LandingX(map.elements[nodes[i + 1].sourceIndex]);
                 float incoming = ChartRouteComposer.MaxLateralShift(segment.audioTime - nodes[i - 1].endAudioTime);
@@ -486,7 +486,7 @@ namespace RadioArchipelago.Editor
             }
         }
 
-        private static void RepairStationaryRoundSpacing(MapTimeline map, MapSegment[] nodes, IslandRoute route,
+        private static void RepairStationaryRoundSpacing(Beatmap map, BeatPhrase[] nodes, IslandRoute route,
             IslandDynamicSupportSpacing.Settings settings, HashSet<int> opening, Report report)
         {
             // A repaired target must fit every coexisting support. Later repairs
@@ -496,7 +496,7 @@ namespace RadioArchipelago.Editor
                 int best = -1; float bestLane = 0, bestChange = float.PositiveInfinity;
                 for (int i = 1; i + 1 < nodes.Length; i++)
                 {
-                    MapSegment node = nodes[i]; MapElement e = map.elements[node.sourceIndex];
+                    BeatPhrase node = nodes[i]; PadNote e = map.elements[node.sourceIndex];
                     if (!Round(node) || e.id != 0 && e.id != 1 || e.updateType != 0 || opening.Contains(node.sourceIndex) ||
                         IslandDynamicSupportSpacing.CanKeepRadius(route, settings, map.elements, node.sourceIndex, IslandSupportSpacing.NativeJumpRadius)) continue;
                     float incoming = ChartRouteComposer.MaxLateralShift(node.audioTime - nodes[i - 1].endAudioTime);
@@ -509,18 +509,18 @@ namespace RadioArchipelago.Editor
                     if (change < bestChange) { best = i; bestLane = lane; bestChange = change; }
                 }
                 if (best < 0) return; // The final strict check rejects an infeasible subdivision.
-                MapSegment selected = nodes[best]; MapElement target = map.elements[selected.sourceIndex];
+                BeatPhrase selected = nodes[best]; PadNote target = map.elements[selected.sourceIndex];
                 Vector3 at = target.pos; at.x = bestLane; target.pos = at; Sync(selected, target);
                 report.stationaryLaneRepairs++;
                 report.maxLateralShift = Math.Max(report.maxLateralShift, bestChange);
             }
         }
 
-        private static bool FindSafeStationaryLane(MapTimeline map, IslandRoute route,
+        private static bool FindSafeStationaryLane(Beatmap map, IslandRoute route,
             IslandDynamicSupportSpacing.Settings settings, int index, float lo, float hi, out float lane)
         {
             const float searchStep = .0025f;
-            MapElement target = map.elements[index]; Vector3 original = target.pos;
+            PadNote target = map.elements[index]; Vector3 original = target.pos;
             lane = original.x;
             var candidates = new List<float> { lo, hi };
             int steps = (int)Math.Ceiling(Math.Max(Math.Abs(lo - original.x), Math.Abs(hi - original.x)) / searchStep);
@@ -552,11 +552,11 @@ namespace RadioArchipelago.Editor
             finally { target.pos = original; }
         }
 
-        private static float PairRadius(MapTimeline map, IslandRoute route, MapElement target, float start, float scale)
+        private static float PairRadius(Beatmap map, IslandRoute route, PadNote target, float start, float scale)
         {
             float radius = IslandSupportSpacing.NativeJumpRadius, window = 39 / scale;
             IslandRoute.Frame a = route.Evaluate(start + (double)target.pos.z * scale);
-            foreach (MapElement other in map.elements)
+            foreach (PadNote other in map.elements)
             {
                 if (other == target || other.id != 0 && other.id != 1 && other.id != 4 || Math.Abs(other.pos.z - target.pos.z) > window) continue;
                 IslandRoute.Frame b = route.Evaluate(start + (double)other.pos.z * scale);
@@ -565,8 +565,8 @@ namespace RadioArchipelago.Editor
                 for (int phase = 0; phase <= 96; phase++)
                 {
                     float actorZ = Math.Min(target.pos.z, other.pos.z) - 30 + phase * (30f / 96);
-                    float x = target.updateType == 3 ? NativeRhythmRules.MoveCycleX(target.pos.x, target.pos.z - actorZ, target.msLeft != 0) : target.pos.x;
-                    float y = other.updateType == 3 ? NativeRhythmRules.MoveCycleX(other.pos.x, other.pos.z - actorZ, other.msLeft != 0) : other.pos.x;
+                    float x = target.updateType == 3 ? JumpPhysics.MoveCycleX(target.pos.x, target.pos.z - actorZ, target.msLeft != 0) : target.pos.x;
+                    float y = other.updateType == 3 ? JumpPhysics.MoveCycleX(other.pos.x, other.pos.z - actorZ, other.msLeft != 0) : other.pos.x;
                     Vector3 pa = a.Position + a.Right * x + Vector3.up * target.pos.y;
                     Vector3 pb = b.Position + b.Right * y + Vector3.up * other.pos.y;
                     radius = Math.Min(radius, IslandSupportSpacing.LimitRadius(IslandSupportSpacing.NativeJumpRadius, Vector3.Distance(pa, pb)));
@@ -575,10 +575,10 @@ namespace RadioArchipelago.Editor
             return radius;
         }
 
-        private static bool Round(MapSegment s) => s.kind == "Jump" || s.kind == "BigJump";
-        private static float ExitX(MapTimeline map, MapSegment s) => ChartRouteComposer.LandingX(
+        private static bool Round(BeatPhrase s) => s.kind == "Jump" || s.kind == "BigJump";
+        private static float ExitX(Beatmap map, BeatPhrase s) => ChartRouteComposer.LandingX(
             map.elements[s.kind == "Hold" ? s.sourceIndex : s.elementIndices[s.elementIndices.Length - 1]]);
-        private static void Sync(MapSegment segment, MapElement e)
+        private static void Sync(BeatPhrase segment, PadNote e)
         {
             segment.x = e.pos.x;
             if (segment.motion == null) segment.motion = new MotionParameters();
