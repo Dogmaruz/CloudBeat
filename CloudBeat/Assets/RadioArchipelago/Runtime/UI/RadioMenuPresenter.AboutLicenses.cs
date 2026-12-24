@@ -13,6 +13,7 @@ namespace RadioArchipelago.UI
             AboutHeading(L("Шрифты и значки","Fonts and icons"));
             Document("Nunito","Nunito");
             Document("Manrope","Manrope");
+            Document("DejaVuSerif","DejaVu Serif");
             Document("LiberationSans","Liberation Sans");
             Document("Lucide",L("Lucide и Feather","Lucide and Feather"));
             AboutHeading(L("Библиотеки и компоненты","Libraries and components"));

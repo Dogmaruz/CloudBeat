@@ -20,12 +20,12 @@ namespace RadioArchipelago.UI
         {
 #if UNITY_EDITOR
             if (UnityEditor.SessionState.GetBool("CloudBeat.QA.HouseAds",false))
-                return new CloudAdBreaks(canvas,safeArea,displayFace,game,English,ReviewNetwork);
+                return new CloudAdBreaks(canvas,safeArea,font,game,English,ReviewNetwork);
             if (UnityEditor.SessionState.GetBool(RadioAdOverlay.SessionKey, false))
                 return RadioAdOverlay.Create(canvas,safeArea,displayFace,art,resources,game);
 #endif
 #if UNITY_ANDROID && CLOUDBEAT_YANDEX_DEMO && !UNITY_EDITOR
-            return new CloudAdBreaks(canvas,safeArea,displayFace,game,English,new YandexTestAds());
+            return new CloudAdBreaks(canvas,safeArea,font,game,English,new YandexTestAds());
 #else
             return NoRadioAds.Instance;
 #endif

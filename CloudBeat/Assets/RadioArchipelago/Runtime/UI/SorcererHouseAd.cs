@@ -10,15 +10,14 @@ namespace RadioArchipelago.UI
     public sealed class SorcererHouseAd : MonoBehaviour, IDisposable
     {
         const float Duration = 5f;
-        static readonly Color Ink = new Color32(11, 28, 52, 255);
-        static readonly Color Gold = new Color32(255, 216, 139, 255);
-        static readonly Color Aqua = new Color32(97, 234, 232, 255);
-        static readonly Color Frost = new Color32(217, 234, 255, 255);
+        static readonly Color Shade = new Color32(3, 15, 23, 201);
+        static readonly Color Pale = new Color32(255, 238, 199, 255);
+        static readonly Color Gold = new Color32(235, 182, 104, 255);
 
-        RectTransform safeArea, content, fill;
-        TMP_FontAsset font;
+        RectTransform safeArea, content;
+        TMP_FontAsset font, titleFace;
         TMP_Text timer;
-        RawImage art;
+        Material painting;
         Sprite corners;
         Action<bool> completed;
         bool english, rewarded, paused, unfocused, disposed;
@@ -57,6 +56,7 @@ namespace RadioArchipelago.UI
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
             Fit();
+            painting.SetFloat("_Phase", 0);
             PaintTime();
         }
 
@@ -81,98 +81,121 @@ namespace RadioArchipelago.UI
             if (!IsShowing || paused || unfocused || Time.frameCount == skipFrame) return;
             Fit();
             elapsed += Mathf.Min(.25f, Time.unscaledDeltaTime);
+            painting.SetFloat("_Phase", elapsed);
             if (elapsed >= Duration) { Finish(true); return; }
             PaintTime();
         }
 
         void PaintTime()
         {
-            fill.anchorMax = new Vector2(1f - elapsed / Duration, 1);
             int seconds = Mathf.CeilToInt(Duration - elapsed);
             if (seconds == previousSecond) return;
             previousSecond = seconds;
             timer.text = english
-                ? (rewarded ? $"Revive in {seconds}s" : $"Continuing in {seconds}s")
-                : (rewarded ? $"До возрождения {seconds} с" : $"Продолжим через {seconds} с");
+                ? (rewarded ? $"Revive in {seconds}s" : $"Return in {seconds}s")
+                : (rewarded ? $"До возрождения {seconds} с" : $"Возврат через {seconds} с");
         }
 
         void Fit()
         {
-            if (content.anchorMin != safeArea.anchorMin) content.anchorMin = safeArea.anchorMin;
-            if (content.anchorMax != safeArea.anchorMax) content.anchorMax = safeArea.anchorMax;
-            var size = art.rectTransform.rect.size;
+            content.anchorMin = safeArea.anchorMin;
+            content.anchorMax = safeArea.anchorMax;
+            var size = ((RectTransform)transform).rect.size;
             if (size == lastSize || size.x < 1 || size.y < 1) return;
             lastSize = size;
-            // Keep the hero on the bank in frame without stretching the landscape.
-            float ratio = size.x * art.texture.height / (size.y * art.texture.width);
-            float width = Mathf.Min(1, ratio), height = Mathf.Min(1, 1 / ratio);
-            art.uvRect = new Rect(Mathf.Clamp(.65f - width * .5f, 0, 1 - width), (1 - height) * .5f, width, height);
+            // Keep both the staff light and the hood in view, even on a tall Samsung.
+            float span = Mathf.Clamp(size.x / size.y * (720f / 1280f) / .795f, .32f, 1f);
+            float left = Mathf.Max(0, .33f - span * .5f);
+            float height = span * (1280f / 720f) * size.y / size.x;
+            painting.SetVector("_Window", new Vector4(left, 0, span, height));
         }
 
         void Build()
         {
             var landscape = Resources.Load<Texture2D>("CloudBeat/House/Ruins");
-            var seal = Resources.Load<Texture2D>("CloudBeat/House/AzureSeal");
+            var shader = Resources.Load<Shader>("CloudBeat/House/Lantern");
+            var source = Resources.Load<Font>("CloudBeat/House/DejaVuSerif");
             var disc = Resources.Load<Sprite>("CloudBeat/Mask");
-            if (!landscape || !seal || !disc) throw new InvalidOperationException("Missing house ad artwork.");
-            var shade = gameObject.AddComponent<Image>();
-            shade.color = new Color32(6, 16, 33, 255);
-            shade.raycastTarget = true;
+            if (!landscape || !disc || !source || !shader || !shader.isSupported)
+                throw new InvalidOperationException("Missing house ad artwork.");
+            titleFace = TMP_FontAsset.CreateFontAsset(source, 96, 8,
+                UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic);
+            painting = new Material(shader);
+            var art = gameObject.AddComponent<RawImage>();
+            art.texture = landscape;
+            art.material = painting;
+            art.raycastTarget = true;
             content = Box("HouseAdSafeArea", transform, 0, 0, 1, 1);
 
-            var badge = Box("Disclosure", content, .052f, .904f, english ? .236f : .355f, .966f);
-            CloudButtonFace.Add(badge, Gold);
-            Label("HouseAdLabel", badge, english ? "Ad" : "Реклама", 25, Ink, .055f, .04f, .945f, 1);
+            // The disclosure and the time share a single noninteractive caption.
+            var badge = Box("Disclosure", content, .05f, 1, .05f, 1);
+            badge.pivot = new Vector2(0, .5f);
+            badge.anchoredPosition = new Vector2(0, -48);
+            badge.sizeDelta = new Vector2(english ? 213 : 317, 43);
+            const float radius = 21.5f;
+            float border = disc.rect.width * .47f;
+            corners = Sprite.Create(disc.texture, disc.rect, Vector2.one * .5f, 100f * border / radius,
+                0, SpriteMeshType.FullRect, Vector4.one * border);
+            Round(badge, Shade);
+            float split = english ? .245f : .344f;
+            Label("HouseAdLabel", badge, english ? "Ad" : "Реклама", 17, Gold, .036f, 0, split - .02f, 1);
+            Bar("Separator", badge, new Color32(205, 231, 236, 112), split, .30f, split+.004f, .70f);
+            timer = Label("HouseAdTimer", badge, "", 17, Color.white, split + .023f, 0, .96f, 1);
 
-            var close = Box("HouseAdClose", content, .574f, .891f, .948f, .98f);
-            var face = CloudButtonFace.Add(close, Frost);
-            face.raycastTarget = true;
+            // The hit area is larger than the visible circle. Both diagonals share its center.
+            var close = Box("HouseAdClose", content, .95f, 1, .95f, 1);
+            close.sizeDelta = Vector2.one * 76;
+            close.anchoredPosition = new Vector2(-24, -48);
+            var hit = close.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            var face = Bar("CloseDisc", close, Shade, .18f, .18f, .82f, .82f);
+            face.sprite = disc;
             var button = close.gameObject.AddComponent<Button>();
             button.targetGraphic = face;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(CloseEarly);
-            Label("CloseLabel", close, english ? "Close" : "Закрыть", 25, Ink, .075f, .04f, .70f, 1);
-            var cross = Box("Cross", close, .684f, .19f, .94f, .84f).gameObject.AddComponent<RadioGlyph>();
-            cross.shape = RadioGlyph.Symbol.Close;
-            cross.color = Ink;
-            cross.raycastTarget = false;
+            foreach (int angle in new[] { -45, 45 })
+            {
+                var stroke = Bar("Cross", close, Color.white, .34f, .48f, .66f, .52f);
+                stroke.rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
+            }
 
-            // Slice the existing round UI mask into small fixed-radius corners.
-            float border = disc.rect.width * .47f;
-            corners = Sprite.Create(disc.texture, disc.rect, Vector2.one * .5f, 100f * border / 32f,
-                0, SpriteMeshType.FullRect, Vector4.one * border);
-            var frame = Box("HouseAdFrame", content, .05f, .061f, .95f, .865f);
-            Round(frame, new Color32(65, 106, 137, 255));
-            var card = Box("HouseAdCard", frame, 0, 0, 1, 1);
-            card.offsetMin = Vector2.one * 2;
-            card.offsetMax = -card.offsetMin;
-            Round(card, Ink);
-            card.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            art = Picture("HouseAdArt", card, landscape, 0, .487f, 1, 1);
-            Bar("GoldLine", card, Gold, 0, .484f, 1, .487f);
+            // The same serif face as the Sorcerer title menu. The rest uses Cloud Beat's Manrope.
+            var title = Label("HouseAdTitle", content, english ? "SORCERER" : "ЧАРОДЕЙ", 77, Color.white,
+                .05f, .315f, .95f, .417f, titleFace);
+            title.characterSpacing = 3;
+            title.enableVertexGradient = true;
+            title.colorGradient = new VertexGradient(Pale, Pale, Gold, Gold);
+            var subtitle = Label("HouseAdSubtitle", content, english ? "OF THE DROWNED RUINS" : "ЗАТОПЛЕННЫХ РУИН",
+                30, Pale, .06f, .272f, .94f, .327f, titleFace);
+            subtitle.characterSpacing = 5;
+            Ornament();
+            Label("HouseAdDescription", content, english ? "Descend eight floors.\nUncover the secret of the four seals."
+                : "Пройди восемь этажей руин\nи раскрой тайну четырёх печатей.",
+                25, new Color32(229, 239, 244, 255), .04f, .124f, .96f, .215f);
+            var store = Label("Store", content, english ? "Coming soon to RuStore" : "Скоро в RuStore",
+                22, new Color32(116, 225, 228, 255), .08f, .045f, .92f, .103f);
+            store.characterSpacing = 2;
+        }
 
-            var slot = Box("SealSlot", card, .373f, .408f, .627f, .568f);
-            var emblem = Box("Medallion", slot, 0, 0, 1, 1);
-            var fit = emblem.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            fit.aspectRatio = 1;
-            var rim = Bar("Rim", emblem, Gold, 0, 0, 1, 1);
-            rim.sprite = disc;
-            var cut = Bar("Crop", emblem, Color.white, .026f, .026f, .974f, .974f);
-            cut.sprite = disc;
-            cut.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            Picture("HouseAdSeal", cut.transform, seal, 0, 0, 1, 1);
-
-            Label("HouseAdTitle", card, english ? "Sorcerer" : "Чародей", 49, Gold, .05f, .311f, .95f, .409f);
-            Label("HouseAdSubtitle", card, english ? "of the Drowned Ruins" : "затопленных руин",
-                34, Color.white, .04f, .253f, .96f, .329f);
-            Label("HouseAdDescription", card, english ? "Explore the flooded ruins\nand unlock four seals."
-                : "Исследуй древние руины\nи раскрой четыре печати.", 25, Frost, .04f, .139f, .96f, .244f);
-            timer = Label("HouseAdTimer", card, "", 24, Aqua, .05f, .059f, .95f, .137f);
-            var track = Box("CountdownTrack", card, .105f, .04f, .895f, .053f);
-            CloudButtonFace.Add(track, new Color32(43, 74, 102, 255));
-            fill = Box("HouseAdProgress", track, 0, 0, 1, 1);
-            CloudButtonFace.Add(fill, Aqua);
+        void Ornament()
+        {
+            var line = Box("SealDivider", content, .5f, .246f, .5f, .246f);
+            line.sizeDelta = new Vector2(262, 20);
+            var bronze = new Color32(209, 157, 85, 180);
+            Bar("Left", line, bronze, 0, .47f, .403f, .53f);
+            Bar("Right", line, bronze, .597f, .47f, 1, .53f);
+            void Diamond(float x, float width, Color color)
+            {
+                var gem = Bar("Diamond", line, color, x, .5f, x, .5f).rectTransform;
+                gem.sizeDelta = Vector2.one * width;
+                gem.localRotation = Quaternion.Euler(0, 0, 45);
+            }
+            Diamond(.423f, 4, Gold);
+            Diamond(.577f, 4, Gold);
+            Diamond(.5f, 14, Gold);
+            Diamond(.5f, 11, new Color32(9, 44, 54, 255));
+            Diamond(.5f, 6, new Color32(118, 236, 238, 255));
         }
 
         static RectTransform Box(string name, Transform parent, float x, float y, float right, float top)
@@ -202,19 +225,12 @@ namespace RadioArchipelago.UI
             return image;
         }
 
-        static RawImage Picture(string name, Transform parent, Texture2D texture, float x, float y, float right, float top)
-        {
-            var image = Box(name, parent, x, y, right, top).gameObject.AddComponent<RawImage>();
-            image.texture = texture;
-            image.raycastTarget = false;
-            return image;
-        }
-
         TMP_Text Label(string name, Transform parent, string text, float size, Color color,
-            float x, float y, float right, float top)
+            float x, float y, float right, float top, TMP_FontAsset face = null)
         {
             var label = Box(name, parent, x, y, right, top).gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = font;
+            label.fontSize = size;
+            label.font = face ? face : font;
             label.text = text;
             label.color = color;
             label.alignment = TextAlignmentOptions.Center;
@@ -238,6 +254,12 @@ namespace RadioArchipelago.UI
         void OnDestroy()
         {
             if (corners) Destroy(corners);
+            if (painting) Destroy(painting);
+            if (!titleFace) return;
+            foreach (var atlas in titleFace.atlasTextures)
+                if (atlas) Destroy(atlas);
+            if (titleFace.material) Destroy(titleFace.material);
+            Destroy(titleFace);
         }
     }
 }
