@@ -148,9 +148,11 @@ namespace RadioArchipelago.Editor
             EditorUserBuildSettings.buildAppBundle=false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
             EditorUserBuildSettings.development=false;
+            // Incremental Android builds can omit packedAssets after a Gradle-only retry.
+            // Every checked APK needs a fresh inventory, including the release variant.
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                 scenes=new[]{MainScene}, locationPathName=Path.GetFullPath(Path.Combine(folder,file)),
-                target=BuildTarget.Android,options=BuildOptions.DetailedBuildReport });
+                target=BuildTarget.Android,options=BuildOptions.DetailedBuildReport | BuildOptions.CleanBuildCache });
             var sources=report.packedAssets.SelectMany(p=>p.contents).Select(p=>p.sourceAssetPath).Where(p=>!string.IsNullOrEmpty(p)).Distinct().OrderBy(p=>p).ToArray();
             File.WriteAllLines(folder+"/sources.txt",sources);
             int songs=sources.Count(p=>p.StartsWith("Assets/Resources/CustomAudio/Music/"));
