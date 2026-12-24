@@ -64,7 +64,8 @@ namespace RadioArchipelago.UI
             AudioListener.pause=true;
             behind.interactable=behind.blocksRaycasts=false;
             if(EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-            if(network==null || !network.TryShow(forReward,result=>Resolve(current,result)))
+            // Recheck even for a cached ad. Never switch providers during a show.
+            if(network==null || !network.IsOnline() || !network.TryShow(forReward,result=>Resolve(current,result)))
                 Resolve(current,CloudAdResult.Unavailable);
             return true;
         }
@@ -76,6 +77,7 @@ namespace RadioArchipelago.UI
             try
             {
                 house.Show(reward,earned=>{ if(current==request) Finish(earned); });
+                Debug.Log(reward ? "Cloud Beat house revive shown" : "Cloud Beat house transition shown");
             }
             catch(Exception e)
             {
@@ -88,6 +90,7 @@ namespace RadioArchipelago.UI
         {
             var callback=pending;
             if(callback==null) return;
+            if(reward && !disposed) Debug.Log("Cloud Beat revive earned: "+earned);
             pending=null;
             if(behind) { behind.interactable=oldInput; behind.blocksRaycasts=oldRaycasts; }
             Time.timeScale=oldScale;
@@ -119,8 +122,33 @@ namespace RadioArchipelago.UI
     internal enum CloudAdResult { Unavailable, Dismissed, Rewarded }
     internal interface ICloudAdNetwork : IDisposable
     {
+        bool IsOnline();
         void Tick();
         bool TryShow(bool rewarded, Action<CloudAdResult> finished);
     }
+
+#if UNITY_EDITOR
+    public sealed partial class RadioMenuPresenter
+    {
+        // Simulate a ready ad behind a VPN that keeps VALIDATED as its uplink changes.
+        sealed class CachedAds : ICloudAdNetwork
+        {
+            public bool uplink=true;
+            public int shows;
+            public bool IsOnline() => CloudAdRoute.HasInternet(true,true,uplink);
+            public bool TryShow(bool rewarded, Action<CloudAdResult> finished)
+            {
+                shows++;
+                finished(CloudAdResult.Dismissed);
+                return true;
+            }
+            public void Tick() { }
+            public void Dispose() { }
+        }
+        readonly CachedAds ReviewNetwork=new CachedAds();
+        public void SetReviewUplink(bool value) => ReviewNetwork.uplink=value;
+        public int ReviewNetworkShows => ReviewNetwork.shows;
+    }
+#endif
 }
 #endif

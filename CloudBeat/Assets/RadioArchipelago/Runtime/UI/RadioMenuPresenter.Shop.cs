@@ -20,7 +20,7 @@ namespace RadioArchipelago.UI
         {
 #if UNITY_EDITOR
             if (UnityEditor.SessionState.GetBool("CloudBeat.QA.HouseAds",false))
-                return new CloudAdBreaks(canvas,safeArea,displayFace,game,English,null);
+                return new CloudAdBreaks(canvas,safeArea,displayFace,game,English,ReviewNetwork);
             if (UnityEditor.SessionState.GetBool(RadioAdOverlay.SessionKey, false))
                 return RadioAdOverlay.Create(canvas,safeArea,displayFace,art,resources,game);
 #endif

@@ -40,7 +40,15 @@ namespace RadioArchipelago.UI
             }
         }
 
-        static bool Connected => Application.internetReachability!=NetworkReachability.NotReachable;
+        bool? lastOnline;
+        public bool IsOnline()
+        {
+            bool online=CloudAdRoute.IsOnline();
+            if(lastOnline!=online)
+                Debug.Log(online ? "Cloud Beat ads: online" : "Cloud Beat ads: offline");
+            lastOnline=online;
+            return online;
+        }
 
         public void Tick()
         {
@@ -61,8 +69,8 @@ namespace RadioArchipelago.UI
             nextPoll=now+1;
             if(revive!=null && now>=reviveExpiry) DropRevive();
             if(transition!=null && now>=transitionExpiry) DropTransition();
-            if(revive!=null && transition!=null) return;
-            if(!Connected) return;
+            if((revive!=null || now<loadReviveAt) && (transition!=null || now<loadTransitionAt)) return;
+            if(!IsOnline()) return;
             if(revive==null && now>=loadReviveAt)
             {
                 loadReviveAt=double.PositiveInfinity;
@@ -104,7 +112,9 @@ namespace RadioArchipelago.UI
 
         public bool TryShow(bool rewarded,Action<CloudAdResult> finished)
         {
-            if(disposed || done!=null || !Connected || (rewarded ? revive==null : transition==null)) return false;
+            if(disposed || done!=null) return false;
+            double now=Time.realtimeSinceStartupAsDouble;
+            if(rewarded ? revive==null || now>=reviveExpiry : transition==null || now>=transitionExpiry) return false;
             forReward=rewarded;
             earned=shown=dismissed=failed=false;
             waiting=0;

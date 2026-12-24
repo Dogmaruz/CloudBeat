@@ -94,7 +94,7 @@ namespace RadioArchipelago.Editor
             Directory.CreateDirectory(Folder);
             cached=new Report();
             if(clearance) cached.scope="Live island plant geometry against pad tops, including landing dip and moving lanes. NoriNo source 56 replay.";
-            if(house) cached.scope="Offline house ads in mobile Play Mode. Early close, one revive, second miss, normal island completion and transition.";
+            if(house) cached.scope="Cached ad behind a validated VPN. Offline close, one revive, second miss, reconnect and dismiss, offline island transition.";
             if(holds) cached.scope="LumiLai mobile run past the short and curved holds, scripted steering and virtual song clock.";
             if(lighting) cached.scope="Live mobile menu, workshop and shaded and sunny island views. Scripted steering, virtual song clock.";
             if(languageWidth>0) cached.scope="Play Mode language switches, settings, menu, guide, wardrobe, game and results at width "+languageWidth;
