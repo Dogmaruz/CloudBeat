@@ -10,6 +10,8 @@
 ./Verify-CloudBeatApk.ps1 -Mode Release -Apk ./release.apk -VersionCode 3 -CertificateSha256 $publicCertFingerprint -ReportPath ./release.json
 .NOTES
 TestAds использует тестовую подпись Preview и проверяет оба демоблока Яндекса.
+Release требует постоянную подпись, два рабочих блока Cloud Beat и отсутствие демоблоков в коде игры.
+Проверка точных строк IL2CPP подтверждает набор ID. Назначение блоков и выдачу награды проверяйте отдельно.
 Наличие литерала 8.7.0 не подтверждает разрешённую Gradle версию. Сверьте её отдельно.
 Проверяются один подписант, отпечаток сертификата, выравнивание, манифест и признаки известных рекламных SDK.
 Поиск строк не исключает обфускацию или неизвестные SDK. Дополнительно проверяйте зависимости Gradle.
@@ -31,7 +33,8 @@ $ErrorActionPreference = 'Stop'
 $package = 'com.dogmaruz.cloudbeat'
 $expectedPermissions = @('android.permission.VIBRATE', "$package.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
 $testAds = $Mode -eq 'TestAds'
-if ($testAds) {
+$adsEnabled = $Mode -in 'TestAds','Release'
+if ($adsEnabled) {
     $expectedPermissions += @('android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE')
 }
 $android = Join-Path $env:LOCALAPPDATA 'Unity/Editors/6000.5.5f1/Editor/Data/PlaybackEngines/AndroidPlayer'
@@ -106,7 +109,7 @@ function Get-CloudBeatBoolean([string] $Attributes, [string] $Name, [bool] $Requ
     }
 }
 
-function Get-CloudBeatTestAdsMetadata([string] $Manifest, [string] $Resources) {
+function Get-CloudBeatAdsMetadata([string] $Manifest, [string] $Resources) {
     # In aapt xmltree a string resource may appear as @0x7f... rather than its name.
     $ageIds = @([regex]::Matches($Resources, '(?m)^[ \t]*(?:spec )?resource (0x[\da-fA-F]+)\s+(?:[^\s:]+:)?string/yandex_mobileads_age_restricted_user\s*:') |
         ForEach-Object { '@' + $_.Groups[1].Value } | Sort-Object -Unique)
@@ -131,23 +134,28 @@ function Get-CloudBeatTestAdsMetadata([string] $Manifest, [string] $Resources) {
         $flags[$key] = Get-CloudBeatBoolean $attributes 'value' $true
     }
     if ($flags['automaticInitialization'] -ne $false -or $flags['ageRestricted'] -ne $true) {
-        throw 'Для TestAds требуется явное отключение автоинициализации Яндекс Рекламы и включение возрастного ограничения.'
+        throw 'Для сборки с рекламой требуется явное отключение автоинициализации Яндекс Рекламы и включение возрастного ограничения.'
     }
     return [pscustomobject]$flags
+}
+
+function Read-CloudBeatArchiveBytes([IO.Compression.ZipArchiveEntry] $Entry) {
+    $stream = $Entry.Open()
+    try {
+        $data = [byte[]]::new($Entry.Length)
+        for ($read = 0; $read -lt $data.Length; $read += $n) {
+            $n = $stream.Read($data, $read, $data.Length - $read)
+            if (!$n) { throw "Обрыв файла — $($Entry.Name)" }
+        }
+    } finally { $stream.Dispose() }
+    return ,$data
 }
 
 function Get-CloudBeatDexDefinitions([IO.Compression.ZipArchiveEntry] $Entry) {
     # DEX 035–040: class_defs -> type_ids -> string_ids. A reference in type_ids
     # or a provider name in an AppMetrica adapter is not a class definition.
     # https://source.android.com/docs/core/runtime/dex-format
-    $stream = $Entry.Open()
-    try {
-        $data = [byte[]]::new($Entry.Length)
-        for ($read = 0; $read -lt $data.Length; $read += $n) {
-            $n = $stream.Read($data, $read, $data.Length - $read)
-            if (!$n) { throw "Обрыв DEX — $($Entry.Name)" }
-        }
-    } finally { $stream.Dispose() }
+    $data = Read-CloudBeatArchiveBytes $Entry
     if ($data.Length -lt 112 -or [Text.Encoding]::ASCII.GetString($data,0,8) -cnotmatch '^dex\n0(?:35|37|38|39|40)\x00$' -or
         [BitConverter]::ToUInt32($data,32) -ne $data.Length -or [BitConverter]::ToUInt32($data,36) -ne 112 -or
         [BitConverter]::ToUInt32($data,40) -ne 0x12345678) { throw "Неподдерживаемый заголовок DEX — $($Entry.Name)" }
@@ -207,7 +215,78 @@ function Get-CloudBeatDexDefinitions([IO.Compression.ZipArchiveEntry] $Entry) {
     }
 }
 
-function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestAds) {
+function Get-CloudBeatAdUnits([byte[]] $Data, [string] $Mode) {
+    # Unity 6000.5.5f1: vm/GlobalMetadataFileInternals.h and GetStringLiteralFromIndex.
+    # v107 stores consecutive UTF-8 literals without separators. The final index
+    # marks the end of the last literal. Prefix matching would accept a different ID.
+    if ($Data.Length -lt 32 -or [BitConverter]::ToUInt32($Data,0) -ne 4205910959L -or
+        [BitConverter]::ToInt32($Data,4) -ne 107) {
+        throw 'Неизвестный формат IL2CPP. Проверьте таблицу литералов после обновления Unity.'
+    }
+    $table = [BitConverter]::ToInt32($Data,8)
+    $tableBytes = [BitConverter]::ToInt32($Data,12)
+    $indices = [BitConverter]::ToInt32($Data,16)
+    $pool = [BitConverter]::ToInt32($Data,20)
+    $poolBytes = [BitConverter]::ToInt32($Data,24)
+    if ($table -lt 32 -or $indices -lt 2 -or $tableBytes -ne 4L*$indices -or
+        [BitConverter]::ToInt32($Data,28) -ne ($indices - 1) -or
+        $pool -lt $table + 4L*$indices -or $poolBytes -lt 0 -or $poolBytes -gt $Data.Length - $pool -or
+        [BitConverter]::ToInt32($Data,$table) -ne 0 -or
+        [BitConverter]::ToInt32($Data,$table+$tableBytes-4) -ne $poolBytes) {
+        throw 'Повреждена таблица литералов IL2CPP.'
+    }
+
+    $demo = @('demo-interstitial-yandex','demo-rewarded-yandex')
+    $live = @('R-M-20733122-1','R-M-20733122-2')
+    $expected = @(switch ($Mode) {
+        'TestAds' { $demo }
+        'Release' { $live }
+        'Preview' { }
+        default { throw 'Неизвестный режим проверки APK.' }
+    })
+    $found = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $pattern = 'R-[A-Z]-[0-9]+-[0-9]+|demo-[A-Za-z0-9._-]+?-yandex'
+    $start = 0
+    for ($i=1; $i -lt $indices; $i++) {
+        $end = [BitConverter]::ToInt32($Data,$table + 4*$i)
+        if ($end -lt $start -or $end -gt $poolBytes) { throw 'Некорректная граница литерала IL2CPP.' }
+        $literal = [Text.Encoding]::UTF8.GetString($Data,$pool+$start,$end-$start)
+        $start = $end
+        if ($literal.Replace([string][char]0,'') -cmatch $pattern) {
+            if ($literal -cnotin $expected) { throw "Обнаружен недопустимый рекламный блок в литералах $Mode." }
+            [void]$found.Add($literal)
+        }
+    }
+    # Reject even forbidden IDs split over adjacent strings. Check the family
+    # only, since a numeric literal can directly follow a valid ID.
+    $joined = [Text.Encoding]::ASCII.GetString($Data,$pool,$poolBytes).Replace([string][char]0,'')
+    if (($Mode -ne 'Release' -and $joined -cmatch 'R-[A-Z]-[0-9]+-[0-9]+') -or
+        ($Mode -ne 'TestAds' -and $joined -cmatch 'demo-[A-Za-z0-9._-]+?-yandex')) {
+        throw "Обнаружен недопустимый рекламный блок в данных $Mode."
+    }
+    # Constants can also survive as field defaults. Inspect those bytes as
+    # ASCII/UTF-16LE too, but never count them as evidence of actual code literals.
+    $afterPool = $pool+$poolBytes
+    $raw = [Text.Encoding]::ASCII.GetString($Data,$afterPool,$Data.Length-$afterPool)
+    foreach ($text in $raw,$raw.Replace([string][char]0,'')) {
+        foreach ($match in [regex]::Matches($text,$pattern)) {
+            if ($match.Value -cnotin $expected) { throw "Обнаружен посторонний рекламный блок в метаданных $Mode." }
+        }
+    }
+    if ($found.Count -ne $expected.Count) { throw "В IL2CPP нет обоих обязательных рекламных блоков $Mode." }
+    # Keep unit IDs out of logs and exported reports for Release.
+    return [pscustomobject]@{
+        demoUnits = @($demo | Where-Object { $found.Contains($_) })
+        productionUnitFound = $found.Contains($live[0]) -or $found.Contains($live[1])
+        productionPlacements = @(
+            if ($found.Contains($live[0])) { 'interstitial' }
+            if ($found.Contains($live[1])) { 'rewarded' }
+        )
+    }
+}
+
+function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [string] $Mode) {
+    $adsEnabled = $Mode -in 'TestAds','Release'
     # DEX class descriptors use slashes, XML and IL2CPP metadata usually use dots.
     $yandexMarkers = @(
         'com.yandex.mobile.ads','com.yandex.mobileads','YandexMobileAds','YandexAds',
@@ -232,18 +311,13 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
     $strongHits = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($match in $search.Matches($Manifest)) {
         [void]$hits.Add($match.Value)
-        if ($TestAds) { [void]$strongHits.Add($match.Value) }
+        if ($adsEnabled) { [void]$strongHits.Add($match.Value) }
     }
-    # The demo unit IDs are C# constants. Require both in the actual IL2CPP payload,
-    # not a copy in an SDK sample, XML or the native DEX. Never log live unit IDs.
-    $units = @('demo-interstitial-yandex','demo-rewarded-yandex')
-    $demo = [ordered]@{
+    $ads = [ordered]@{
         yandexDex = $false
         appMetricaDex = $false
         unityPluginVersionLiteral = $false
         androidVersionLiteral = $false
-        demoUnits = @()
-        productionUnitFound = $false
         dexFiles = @()
     }
     $metadataCount = 0
@@ -264,29 +338,38 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
             $identifierFile = $entry.FullName -ceq 'play-services-ads-identifier.properties'
             foreach ($match in $search.Matches($entry.FullName)) {
                 [void]$hits.Add($match.Value)
-                if ($TestAds -and $identifierFile) { [void]$references.Add($entry.FullName) }
-                elseif ($TestAds) { [void]$strongHits.Add($match.Value) }
+                if ($adsEnabled -and $identifierFile) { [void]$references.Add($entry.FullName) }
+                elseif ($adsEnabled) { [void]$strongHits.Add($match.Value) }
             }
             $rootDex = $entry.FullName -cmatch '^classes(?:[2-9]|[1-9][0-9]+)?\.dex$'
-            if ($rootDex -or ($TestAds -and $dex)) {
+            if ($rootDex -or ($adsEnabled -and $dex)) {
                 $definitions = Get-CloudBeatDexDefinitions $entry
                 if ($rootDex) {
                     $startup += $definitions.startupClasses
                     $externalProbe = $externalProbe -or $definitions.assetPackProbe
                 }
             }
-            if ($TestAds -and $dex) {
-                $demo.dexFiles += $definitions
+            if ($adsEnabled -and $dex) {
+                $ads.dexFiles += $definitions
                 foreach ($other in $definitions.otherAdPackages) { [void]$strongHits.Add($other) }
                 if ($rootDex) {
-                    if ($definitions.yandex) { $demo.yandexDex = $true }
-                    if ($definitions.appMetrica) { $demo.appMetricaDex = $true }
+                    if ($definitions.yandex) { $ads.yandexDex = $true }
+                    if ($definitions.appMetrica) { $ads.appMetricaDex = $true }
                 }
             }
             if ($entry.FullName -notmatch '\.(dex|so|dll|xml|json|arsc|properties)$|(^|/)global-metadata\.dat$') { continue }
             $checked++
             $metadata = $entry.Name -ceq 'global-metadata.dat'
-            if ($metadata) { $metadataCount++ }
+            if ($metadata) {
+                $metadataCount++
+                if ($metadataCount -gt 1 -or $entry.FullName -cne 'assets/bin/Data/Managed/Metadata/global-metadata.dat') {
+                    throw 'Ожидается единственный основной файл global-metadata.dat.'
+                }
+                $units = Get-CloudBeatAdUnits (Read-CloudBeatArchiveBytes $entry) $Mode
+                $ads.demoUnits = $units.demoUnits
+                $ads.productionUnitFound = $units.productionUnitFound
+                $ads.productionPlacements = $units.productionPlacements
+            }
             $stream = $entry.Open()
             try {
                 $tail = ''
@@ -296,19 +379,10 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
                     $chunk = $tail + [Text.Encoding]::ASCII.GetString($buffer,0,$n)
                     # The stock Unity player contains an optional reflection lookup in DEX
                     # and an assembly-name list in IL2CPP metadata. Neither is a loaded SDK.
-                    # TestAds separately checks the actual class definitions in every DEX.
+                    # Ad builds separately check the actual class definitions in every DEX.
                     $tail = $chunk.Substring([Math]::Max(0,$chunk.Length-128))
-                    if ($TestAds -and $metadata) {
-                        foreach ($id in $units) {
-                            if ($chunk.Contains($id) -and $id -cnotin $demo.demoUnits) { $demo.demoUnits += $id }
-                        }
-                        if ($chunk.Contains('8.7.0')) { $demo.unityPluginVersionLiteral = $true }
-                        # ASCII literals (including UTF-8) and UTF-16LE. The tail covers split matches.
-                        if ($chunk -cmatch 'R-M-[0-9]+-[0-9]+|R\x00-\x00M\x00-\x00(?:[0-9]\x00)+-\x00[0-9]') {
-                            $demo.productionUnitFound = $true
-                        }
-                    }
-                    if ($TestAds -and $dex -and $chunk.Contains('8.7.0')) { $demo.androidVersionLiteral = $true }
+                    if ($adsEnabled -and $metadata -and $chunk.Contains('8.7.0')) { $ads.unityPluginVersionLiteral = $true }
+                    if ($adsEnabled -and $dex -and $chunk.Contains('8.7.0')) { $ads.androidVersionLiteral = $true }
                     if ($entry.Name -eq 'global-metadata.dat' -and $chunk.Contains($optionalUnity)) {
                         [void]$references.Add($optionalUnity)
                     }
@@ -320,7 +394,7 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
                         # Reconsider a possible partial reflection string with the next chunk.
                         if ($position -lt $entry.Length -and $match.Index -gt $chunk.Length-128) { continue }
                         [void]$hits.Add($match.Value)
-                        if (!$TestAds) { continue }
+                        if (!$adsEnabled) { continue }
                         $marker = $match.Value.Replace('/','.')
                         if ($dex -and $marker -in $adapterStrings) {
                             [void]$references.Add($match.Value)
@@ -341,14 +415,12 @@ function Test-CloudBeatPayload([string] $Path, [string] $Manifest, [bool] $TestA
             optionalReferences = @($references | Sort-Object)
             matches = @($hits | Sort-Object)
         }
-        if ($TestAds) {
-            if ($metadataCount -ne 1 -or $demo.demoUnits.Count -ne $units.Count -or $demo.productionUnitFound) {
-                throw 'TestAds требует один global-metadata.dat с обоими демоблоками Яндекса и без боевых ID.'
-            }
-            if (!$demo.yandexDex -or !$demo.appMetricaDex -or !$demo.unityPluginVersionLiteral) {
+        if ($metadataCount -ne 1) { throw 'Отсутствует global-metadata.dat IL2CPP.' }
+        if ($adsEnabled) {
+            if (!$ads.yandexDex -or !$ads.appMetricaDex -or !$ads.unityPluginVersionLiteral -or !$ads.androidVersionLiteral) {
                 throw 'Не найдены обязательные признаки Android SDK Яндекс Рекламы, AppMetrica или Unity-плагина 8.7.0.'
             }
-            $scan.testAds = $demo
+            if ($Mode -eq 'Release') { $scan.releaseAds = $ads } else { $scan.testAds = $ads }
             $scan.unexpected = @($strongHits | Where-Object { $_.Replace('/','.') -notin $yandexMarkers } | Sort-Object)
         }
         return [pscustomobject]$scan
@@ -399,10 +471,11 @@ try {
     $permissions = @($permissions)
     $signature = Get-CloudBeatSignature $target.FullName
     $null = Invoke-CloudBeatTool $zipalign @('-c','-P','16','4',$target.FullName)
-    $payload = Test-CloudBeatPayload $target.FullName $manifest $testAds
-    if ($testAds) {
+    $payload = Test-CloudBeatPayload $target.FullName $manifest $Mode
+    if ($adsEnabled) {
         $resources = Invoke-CloudBeatTool $aapt @('dump','resources',$target.FullName)
-        $payload.testAds['manifest'] = Get-CloudBeatTestAdsMetadata $manifest $resources
+        $adsKey = if ($testAds) { 'testAds' } else { 'releaseAds' }
+        $payload.$adsKey['manifest'] = Get-CloudBeatAdsMetadata $manifest $resources
     }
     $errors = @(
         if ($actualPackage -cne $package) { "пакет $actualPackage вместо $package" }
@@ -422,9 +495,9 @@ try {
         foreach ($value in $expectedPermissions) { if ($value -cnotin $permissions) { "отсутствует разрешение $value" } }
         if ($signature.androidDebug -ne $preview) { "подпись Android Debug не соответствует режиму $Mode" }
         if ($signature.certificateSha256 -cne $expectedDigest) { 'не совпадает SHA-256 сертификата' }
-        if ($testAds) {
+        if ($adsEnabled) {
             if ($permissions -match '\.(?:AD_ID|ACCESS_ADSERVICES_AD_ID|ACCESS_\w*LOCATION\w*)$') {
-                'TestAds запрещает доступ к рекламному идентификатору и местоположению'
+                'Сборка с рекламой запрещает доступ к рекламному идентификатору и местоположению'
             }
             if ($payload.unexpected.Count) { "посторонние рекламные SDK — $($payload.unexpected -join ', ')" }
         } elseif ($payload.matches.Count) { "обнаружены признаки рекламного SDK — $($payload.matches -join ', ')" }
