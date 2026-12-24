@@ -1,10 +1,10 @@
 # Подготовка подписанного APK «Ритм облаков»
 
-Выпускать только проверенную автономную версию. Эти команды рассчитаны на Windows, PowerShell 7, Unity 6000.5.5f1 и Android Build Support с SDK, NDK и OpenJDK. Рабочий каталог для примеров — корень Cat. Ни одна команда не устанавливает приложение и не загружает его в магазин.
+Автономные сборки предназначены для проверки. Первый публичный выпуск в RuStore запланирован с рекламой. Эти команды рассчитаны на Windows, PowerShell 7, Unity 6000.5.5f1 и Android Build Support с SDK, NDK и OpenJDK. Рабочий каталог для примеров — корень CloudBeat. Ни одна команда не устанавливает приложение и не загружает его в магазин.
 
 ## 1. Контакты и политика
 
-Скопируйте [шаблон издателя](../../Docs/Release/CloudBeat1/Privacy/owner.example.json) за пределы проекта. Заполните его вместе с владельцем по [инструкции](../../Docs/Release/CloudBeat1/Store/Listing.md). Только публичные данные. Для каждой редакции используйте новый каталог.
+Скопируйте [шаблон издателя](../../Docs/Release/CloudBeat1/Privacy/owner.example.json) за пределы проекта. Заполните его вместе с владельцем перед подготовкой подписанной версии. Только публичные данные. Для каждой редакции используйте новый каталог.
 
 ```powershell
 & ./Docs/Release/CloudBeat1/Privacy/New-Publication.ps1 `
@@ -41,7 +41,7 @@ $release = @{
 & ./Tools/CloudBeatRelease/Build-Release.ps1 @release
 ```
 
-Пароли вводит владелец в локальных скрытых приглашениях терминала. Скрипт передаёт их процессу Unity через окружение. Запускайте сборку только в доверенной сессии, не публикуйте временную папку, журналы или проект Gradle. Для одного пароля хранилища и ключа введите его дважды. При успешной проверке результат появится в `DancingCatsClone/Builds/CloudBeat1/Release/<версия>-<код>/`. Если уже есть результат для такого кода, скрипт прервётся до сборки.
+Пароли вводит владелец в локальных скрытых приглашениях терминала. Скрипт передаёт их процессу Unity через окружение. Запускайте сборку только в доверенной сессии, не публикуйте временную папку, журналы или проект Gradle. Для одного пароля хранилища и ключа введите его дважды. При успешной проверке результат появится в `CloudBeat/Builds/CloudBeat1/Release/<версия>-<код>/`. Если уже есть результат для такого кода, скрипт прервётся до сборки.
 
 ## 4. Что проверять перед отправкой
 
@@ -51,10 +51,13 @@ $release = @{
 
 ## Тестовый вариант
 
-В отдельной копии проекта команда Unity с аргументами `-batchmode -nographics -quit -buildTarget Android -executeMethod RadioArchipelago.Editor.CloudBeatBuild.PreviewAndroid` создаёт `Builds/CloudBeatPreview/CloudBeat-preview.apk`. Последняя проверенная копия находится в [каталоге Preview](../../DancingCatsClone/Builds/CloudBeat1/Preview). Для повторной независимой проверки этой версии с предыдущим тестовым APK используйте следующие параметры.
+В отдельной временной копии папки CloudBeat запустите Unity с аргументами `-batchmode -nographics -quit -buildTarget Android -executeMethod RadioArchipelago.Editor.CloudBeatBuild.PreviewAndroid`. Тестовый файл создаётся в `Builds/CloudBeatPreview/CloudBeat-preview.apk`. Скопируйте его с отдельным именем в локальную папку `CloudBeat/Builds/CloudBeat1/Preview`.
+
+Для проверки в PowerShell укажите путь нового APK в переменной `$newApk`, его код в `$code`, путь предыдущего проверенного файла в `$lastApk`, путь нового отчёта в `$report`.
 
 ```powershell
-& ./Tools/CloudBeatRelease/Verify-CloudBeatApk.ps1 -Mode Preview -VersionCode 2 `
-    -Apk ./DancingCatsClone/Builds/CloudBeat1/Preview/CloudBeat-1.0.0-2-preview.apk `
-    -ReferenceApk ./DancingCatsClone/Builds/CloudBeatQA/CloudBeat-test.apk
+& ./Tools/CloudBeatRelease/Verify-CloudBeatApk.ps1 -Mode Preview -VersionCode $code `
+    -Apk $newApk -ReferenceApk $lastApk -ReportPath $report
 ```
+
+Сохраните новый APK после сверки контрольной суммы и подписи. Удалите предыдущий тестовый APK, промежуточные кадры и свою временную копию проекта. Сохраняйте итоговые отчёты, выбранные кадры и релизные артефакты. Сборки на телефон и в RuStore автоматически не отправляются.

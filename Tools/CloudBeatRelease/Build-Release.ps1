@@ -19,7 +19,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).ProviderPath
-$project=Join-Path $repo 'DancingCatsClone'
+$project=Join-Path $repo 'CloudBeat'
 $unity=Join-Path $env:LOCALAPPDATA 'Unity/Editors/6000.5.5f1/Editor/Unity.exe'
 $settings=Get-Content -LiteralPath "$project/ProjectSettings/ProjectSettings.asset" -Raw
 if($settings -notmatch '(?m)^  bundleVersion: (\d+\.\d+\.\d+)\s*$'){throw 'Invalid Unity version name'}

@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
 .SYNOPSIS
 Готовит локальные index.html и Publisher.json. Не изменяет игру и не публикует данные.
@@ -25,12 +25,12 @@ function Get-CloudBeatLocalPath([string]$Value) {
 $source = Get-CloudBeatLocalPath $OwnerFile
 $target = Get-CloudBeatLocalPath $OutputDirectory
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../..'))
-if (Test-Path -LiteralPath (Join-Path $repository 'DancingCatsClone/Assets')) {
+if (Test-Path -LiteralPath (Join-Path $repository 'CloudBeat/Assets')) {
     $prefix = $repository + [IO.Path]::DirectorySeparatorChar
     if ($source.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Храните заполненный owner.json вне папки проекта.'
     }
-    $project = Join-Path $repository 'DancingCatsClone'
+    $project = Join-Path $repository 'CloudBeat'
     if ($target -eq $project -or $target.StartsWith($project + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Выберите папку вне проекта Unity.'
     }

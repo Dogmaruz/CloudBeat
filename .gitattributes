@@ -1,4 +1,4 @@
 # Unity import assets used by Cloud Beat. Keep the matching metadata in Git.
-DancingCatsClone/Assets/RadioArchipelago/Imported/Islands/**/*.fbx filter=lfs diff=lfs merge=lfs -text
-DancingCatsClone/Assets/RadioArchipelago/Imported/Modular/**/*.fbx filter=lfs diff=lfs merge=lfs -text
-DancingCatsClone/Assets/RadioArchipelago/Imported/Modular/**/*.png filter=lfs diff=lfs merge=lfs -text
+CloudBeat/Assets/RadioArchipelago/Imported/Islands/**/*.fbx filter=lfs diff=lfs merge=lfs -text
+CloudBeat/Assets/RadioArchipelago/Imported/Modular/**/*.fbx filter=lfs diff=lfs merge=lfs -text
+CloudBeat/Assets/RadioArchipelago/Imported/Modular/**/*.png filter=lfs diff=lfs merge=lfs -text
