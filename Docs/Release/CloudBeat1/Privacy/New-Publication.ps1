@@ -1,18 +1,51 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-Готовит локальные index.html и Publisher.json. Не изменяет игру и не публикует данные.
+Готовит локальные index.html и Publisher.json. Параметр -TextCopy добавляет текст для Tilda.
+Скрипт не изменяет игру и не публикует данные.
 .EXAMPLE
-.\New-Publication.ps1 -OwnerFile "$HOME\CloudBeat\owner.json" -OutputDirectory "$HOME\CloudBeat\prepared"
+.\New-Publication.ps1 -OwnerFile "$HOME\CloudBeat\owner.json" -OutputDirectory "$HOME\CloudBeat\prepared" -TextCopy
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$OwnerFile,
-    [Parameter(Mandatory)][string]$OutputDirectory
+    [Parameter(Mandatory)][string]$OutputDirectory,
+    [switch]$TextCopy
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $encoding = [Text.UTF8Encoding]::new($false, $true)
+
+function ConvertTo-CloudBeatPolicyText([string]$Html) {
+    # Only the controlled template is supported. Preserve links and list order.
+    # Decode escaped owner input after removing markup so it remains plain text.
+    $header = [regex]::Match($Html,'(?s)<header>(.*?)</header>')
+    $sections = [regex]::Matches($Html,'(?s)<section id="[^"]+">(.*?)</section>')
+    if (!$header.Success -or $sections.Count -eq 0) { throw 'Не удалось прочитать разделы политики.' }
+    $blocks = @('Политика конфиденциальности игры Cloud Beat')
+    $number = 0
+    foreach ($section in @($header) + @($sections)) {
+        $list = 0
+        $ordered = $section.Value.Contains('<ol>')
+        $rows = [regex]::Matches($section.Groups[1].Value, '(?s)<(h2|p|li)\b[^>]*>(.*?)</\1>')
+        foreach ($row in $rows) {
+            $content = $row.Groups[2].Value -replace '<br\s*/?>',"`n"
+            $content = $content -replace '<a href="(https://[^"]+)">([^<]+)</a>',('$2' + "`n" + '$1')
+            $content = [Net.WebUtility]::HtmlDecode(($content -replace '<[^>]*>', '')).Trim()
+            if ($row.Groups[1].Value -eq 'h2') {
+                $number++
+                $blocks += "$number. $content"
+            } elseif ($row.Groups[1].Value -eq 'li') {
+                $list++
+                if ($ordered) { $blocks += "$list) $content" } else { $blocks += "• $content" }
+            } else {
+                $blocks += $content
+            }
+        }
+    }
+    if ($number -ne $sections.Count) { throw 'В тексте не хватает заголовков политики.' }
+    return ($blocks -join "`n`n") + "`n"
+}
 
 function Get-CloudBeatLocalPath([string]$Value) {
     $resolved = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Value)
@@ -40,7 +73,10 @@ if ($target -match '(^|[\\/])Resources([\\/]|$)') { throw 'Папка Resources 
 # Файлы занимают отдельные пути. Готовая конфигурация не заменяет файлы на диске.
 $pageFile = Join-Path $target 'index.html'
 $publisherFile = Join-Path $target 'Publisher.json'
-foreach ($file in $pageFile, $publisherFile) {
+$textFile = Join-Path $target 'CloudBeat-privacy.ru.txt'
+$destinations = @($pageFile, $publisherFile)
+if ($TextCopy) { $destinations += $textFile }
+foreach ($file in $destinations) {
     if (Test-Path -LiteralPath $file) { throw "Файл уже существует. Выберите другую папку. $file" }
 }
 
@@ -100,8 +136,12 @@ $publisher = [ordered]@{
     privacyUrl = $owner.privacyUrl
 } | ConvertTo-Json
 
+$outputs = @(@{Path=$pageFile; Text=$page}, @{Path=$publisherFile; Text=$publisher})
+if ($TextCopy) {
+    $outputs += @{Path=$textFile; Text=(ConvertTo-CloudBeatPolicyText $page)}
+}
 [void][IO.Directory]::CreateDirectory($target)
-foreach ($item in @(@{Path=$pageFile; Text=$page}, @{Path=$publisherFile; Text=$publisher})) {
+foreach ($item in $outputs) {
     $stream = [IO.File]::Open($item.Path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
     try {
         $bytes = $encoding.GetBytes($item.Text)
@@ -110,5 +150,6 @@ foreach ($item in @(@{Path=$pageFile; Text=$page}, @{Path=$publisherFile; Text=$
     finally { $stream.Dispose() }
 }
 Write-Output "Страница для проверки — $pageFile"
+if ($TextCopy) { Write-Output "Текст для Tilda — $textFile" }
 Write-Output "Конфигурация игры — $publisherFile"
 Write-Output 'Ничего не опубликовано. Файлы приложения не менялись.'
