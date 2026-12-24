@@ -68,7 +68,7 @@ namespace RadioArchipelago.Editor
         public static void TestAdsAndroid()
         {
 #if UNITY_ANDROID && CLOUDBEAT_YANDEX_DEMO
-            if(!Application.isBatchMode || !File.Exists(".cloudbeat-v7") ||
+            if(!Application.isBatchMode || !File.Exists(".cloudbeat-v"+PlayerSettings.Android.bundleVersionCode) ||
                !File.Exists("Assets/Plugins/Android/yandex-ads-unity-plugin.aar"))
                 throw new BuildFailedException("Use the isolated Yandex demo build.");
             PlayerSettings.Android.useCustomKeystore=false;

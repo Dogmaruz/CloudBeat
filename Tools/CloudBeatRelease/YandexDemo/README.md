@@ -1,14 +1,14 @@
 # Cloud Beat · проверка Яндекс Рекламы на Android
 
-Сборка 1.0.0 (7) предназначена для проверки на телефоне. В ней используются только демонстрационные блоки `demo-rewarded-yandex` и `demo-interstitial-yandex`. Оплачиваемых показов в ней нет. Подпись тестовая. Не загружайте этот APK в RuStore.
+Проверочные сборки предназначены для тестирования на телефоне. В них используются только демонстрационные блоки `demo-rewarded-yandex` и `demo-interstitial-yandex`. Оплачиваемых показов в них нет. Подпись тестовая. Не загружайте такой APK в RuStore.
 
 ## Как собирается тестовая версия
 
-1. Создать новый каталог в системной временной папке с именем `CloudBeatV7-` и десятью шестнадцатеричными символами. Записать в файл `.cloudbeat-v7` строку `CloudBeat-1.0.0-7-roster`.
+1. Создать новый каталог в системной временной папке с префиксом `CloudBeatV8-` и десятью случайными шестнадцатеричными символами. Записать в файл `.cloudbeat-v8` строку `CloudBeat-1.0.0-8-clearpads`. Для следующих сборок заменить 8 на текущий AndroidBundleVersionCode в имени каталога, имени и содержимом файла и команде проверки ниже.
 2. Скопировать в него только `Assets`, `Packages` и `ProjectSettings` вложенного проекта CloudBeat. Для ускорения допустимы копии `Library/PackageCache` и `Library/PackageManager`.
 3. В PowerShell 7 выполнить `Enable-YandexDemo.ps1 -ProjectPath $work` из родительского каталога этого руководства. Скрипт проверяет путь и контрольную сумму Android-моста, добавляет файлы плагина и определение `CLOUDBEAT_YANDEX_DEMO` только во временную копию.
 4. Запустить Unity 6000.5.5f1 с аргументами `-batchmode -nographics -quit -projectPath $work -buildTarget Android -executeMethod RadioArchipelago.Editor.CloudBeatBuild.TestAdsAndroid`. Результат находится в `Builds/CloudBeatTestAds/CloudBeat-test-ads.apk` внутри этой копии.
-5. Проверить через `Verify-CloudBeatApk.ps1 -Mode TestAds -VersionCode 7 -Apk $apk -ReferenceApk $previous -ReportPath $report`. Сверить сведения о зависимостях Gradle и SHA-256 копии APK. Сохранить только последний проверенный APK, отчёт и примеры экранов. После остановки Unity проверить точный путь и удалить временный проект.
+5. Проверить через `Verify-CloudBeatApk.ps1 -Mode TestAds -VersionCode 8 -Apk $apk -ReferenceApk $previous -ReportPath $report`. Сверить сведения о зависимостях Gradle и SHA-256 копии APK. Сохранить только последний проверенный APK, отчёт и примеры экранов. После остановки Unity проверить точный путь и удалить временный проект.
 
 ## Что проверять
 

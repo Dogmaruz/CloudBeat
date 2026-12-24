@@ -7,26 +7,28 @@ $ErrorActionPreference = 'Stop'
 $temp = (Resolve-Path -LiteralPath $env:TEMP).ProviderPath
 $root = Get-Item -LiteralPath $ProjectPath -Force
 if (!$root.PSIsContainer -or $root.Parent.FullName -ne $temp -or
-    $root.Name -cnotmatch '^CloudBeatV7-[a-zA-Z0-9]{10}$' -or
+    $root.Name -cnotmatch '^CloudBeatV([1-9][0-9]*)-[a-zA-Z0-9]{10}$' -or
     ($root.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-    throw 'Only an isolated CloudBeatV7-xxxxxxxxxx project directly below TEMP is supported.'
+    throw 'Only a versioned CloudBeatV<code>-xxxxxxxxxx project directly below TEMP is supported.'
 }
+$code = $Matches[1]
 function Assert-PlainPath([string] $Path) {
     $file = Get-Item -LiteralPath $Path -Force
     if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.LinkType) {
         throw "Links are not allowed in the demo staging path: $Path"
     }
 }
-$marker = Join-Path $root.FullName '.cloudbeat-v7'
+$marker = Join-Path $root.FullName ".cloudbeat-v$code"
 Assert-PlainPath $marker
-if ([IO.File]::ReadAllText($marker).TrimEnd([char[]]"`r`n") -cne 'CloudBeat-1.0.0-7-roster') {
-    throw 'Invalid Cloud Beat v7 ownership marker.'
+if ([IO.File]::ReadAllText($marker).TrimEnd([char[]]"`r`n") -cnotmatch "^CloudBeat-1\.0\.0-$code-[a-z0-9]+$") {
+    throw 'Invalid Cloud Beat ownership marker.'
 }
 $assets = Join-Path $root.FullName 'Assets'
 $settings = Join-Path $root.FullName 'ProjectSettings/ProjectSettings.asset'
 foreach ($location in @($assets,(Split-Path -Parent $settings),$settings)) { Assert-PlainPath $location }
 $config = [IO.File]::ReadAllText($settings)
 if ($config -cnotmatch '(?m)^    Android: com\.dogmaruz\.cloudbeat\r?$' -or
+    $config -cnotmatch "(?m)^  AndroidBundleVersionCode: $code\r?$" -or
     $config -cnotmatch '(?m)^  bundleVersion: 1\.0\.0\r?$') {
     throw 'Unexpected application identifier or version in temporary project.'
 }
