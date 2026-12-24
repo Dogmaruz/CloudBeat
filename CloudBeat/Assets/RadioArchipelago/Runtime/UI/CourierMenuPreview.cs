@@ -25,7 +25,7 @@ namespace RadioArchipelago.UI
         private Transform leftFoot, rightFoot;
         private Vector3 leftSole, rightSole;
         private bool portraitLayout;
-        private CourierDefinition previewOnly;
+        private CourierDefinition requested, displayed;
         private float heightLimit=.485f;
         private float previewYaw = -24;
 
@@ -101,12 +101,10 @@ namespace RadioArchipelago.UI
         {
             rebuildPending = false;
             if (actor != null) { actor.SetActive(false); Destroy(actor); }
-            var definition = previewOnly ?? selection.SelectedDefinition;
+            var definition = requested ?? selection.SelectedDefinition;
             if (definition == null || definition.prefab == null) return;
             actor = Instantiate(definition.prefab, rig.transform, false);
-            if (previewOnly == null) selection.ApplyTo(actor);
-            else if (actor.TryGetComponent<CourierWardrobeRig>(out var wardrobe))
-                wardrobe.Apply(selection.Catalog.FindEquipment(definition.defaultBackpackId, CourierEquipmentKind.Backpack), null, null);
+            selection.ApplyTo(actor, definition);
             actor.name = "Preview_" + definition.id;
             actor.transform.localRotation = Quaternion.Euler(0,previewYaw,0);
             foreach (var node in actor.GetComponentsInChildren<Transform>(true)) node.gameObject.layer = 12;
@@ -156,23 +154,40 @@ namespace RadioArchipelago.UI
             if (lighting != null) { lighting.SetActive(false); Destroy(lighting); }
             lighting = new GameObject("Courier lighting"); lighting.transform.SetParent(rig.transform, false);
             lighting.AddComponent<CourierLightingRig>().Initialize(selection.Lighting, actor, Vector3.forward, 1 << 12, portrait:true);
+            displayed = definition;
         }
 
         private void SelectionChanged()
         {
-            previewOnly = null;
-            if (!isActiveAndEnabled) { rebuildPending = true; return; }
-            Rebuild();
+            // Equipment can change without a change of hero.
+            bool outfitChanged = requested == selection.SelectedDefinition && displayed == requested;
+            RequestModel(selection.SelectedDefinition, outfitChanged && !browsing);
+            browsing = false;
         }
 
-        // Preview the included pack without writing to the wardrobe or changing
-        // the character bound to the gameplay controller.
-        internal void ShowPreviewOnly(CourierDefinition definition)
+        private bool browsing;
+
+        internal void ShowPortrait(CourierDefinition definition)
         {
-            if (portraitLayout || previewOnly == definition) return;
-            previewOnly = definition;
-            if (!isActiveAndEnabled) { rebuildPending = true; return; }
-            Rebuild();
+            if (portraitLayout) return;
+            browsing = definition != selection.SelectedDefinition;
+            RequestModel(definition, false);
+        }
+
+        private void RequestModel(CourierDefinition definition, bool refreshOutfit)
+        {
+            requested = definition;
+            rebuildPending |= refreshOutfit || !actor || displayed != definition;
+            if (isActiveAndEnabled && rebuildPending) Rebuild();
+        }
+
+        private void RestoreCamera()
+        {
+            if (!initialized || !previewCamera || !texture) return;
+            if (!texture.IsCreated()) texture.Create();
+            if (previewCamera.targetTexture != texture) previewCamera.targetTexture = texture;
+            if (image.texture != texture) image.texture = texture;
+            previewCamera.enabled = true;
         }
 
         private void Update()
@@ -218,9 +233,11 @@ namespace RadioArchipelago.UI
         private void OnEnable()
         {
             if(rig != null) rig.SetActive(true);
-            if(initialized && rebuildPending) Rebuild();
-            if(previewCamera != null) previewCamera.enabled=true;
+            if(!initialized) return;
+            RestoreCamera();
+            RequestModel(requested ?? selection.SelectedDefinition, false);
         }
+        private void OnApplicationFocus(bool focused) { if(focused && isActiveAndEnabled) RestoreCamera(); }
         private void OnDisable()
         {
             if(rig != null) rig.SetActive(false);

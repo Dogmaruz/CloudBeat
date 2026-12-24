@@ -17,7 +17,7 @@ namespace RadioArchipelago.Editor
         {
             bool android=report!=null && report.summary.platform==BuildTarget.Android;
             bool review=report==null && EditorApplication.isPlayingOrWillChangePlaymode &&
-                SessionState.GetBool("CloudBeat.MobileLaunch",false);
+                (SessionState.GetBool("CloudBeat.MobileLaunch",false) || CourierSwipeReview.MobilePurchase);
             if((!android && !review) || scene.path!=CloudBeatBuild.MainScene) return;
             foreach(var root in scene.GetRootGameObjects())
             {

@@ -98,10 +98,10 @@ namespace RadioArchipelago.UI
                 {
                     slot.index=index;
                     var hero=couriers.entries[index];
-                    bool locked=!profile.HasItem(hero.id);
+                    bool unavailable=!profile.HasItem(hero.id);
                     slot.portrait.sprite=hero.icon;
-                    slot.portrait.color=locked ? new Color(.8f,.84f,.92f,.9f) : Color.white;
-                    slot.padlock.SetActive(locked);
+                    slot.portrait.color=unavailable ? new Color(.8f,.84f,.92f,.9f) : Color.white;
+                    slot.padlock.SetActive(unavailable);
                 }
                 float offset=number-scroll;
                 float x=.5f+offset*StepWidth;
@@ -114,27 +114,25 @@ namespace RadioArchipelago.UI
                 slot.group.alpha=1-edge;
                 slot.group.blocksRaycasts=d<1.53f;
             }
-            courierName.text=HeroName(couriers.entries[Wrap(nearest)]);
-        }
-
-        private void ShowCourier(int browse)
-        {
-            previewIndex=browse;
-            bool locked=browse>=0;
+            // The centre card owns the podium even while the finger is down.
+            // Browsing is visual only, the save changes at the end of the swipe.
+            int centre=Wrap(nearest);
+            var definition=couriers.entries[centre];
+            homePreview.ShowPortrait(definition);
+            courierName.text=HeroName(definition);
+            bool locked=!profile.HasItem(definition.id);
+            previewIndex=locked ? centre : -1;
             playTriangle.SetActive(!locked);
             playCaption.gameObject.SetActive(!locked);
             unlockCaption.SetActive(locked);
-            var definition=locked ? couriers.entries[browse] : null;
             if(locked) unlockPrice.text=L("ОТКРЫТЬ · ","UNLOCK · ")+CourierPrices.Price(definition.id);
-            homePreview.ShowPreviewOnly(definition);
-            DrawPortraits(locked ? browse : courierSelection.SelectedIndex,true);
         }
 
         private void ResetCourierStrip()
         {
             swipeOwner=null;
             snapping=false;
-            ShowCourier(-1);
+            DrawPortraits(courierSelection.SelectedIndex,true);
         }
 
         private bool CanBrowse => initialized && home.activeInHierarchy && !ads.IsShowing &&
@@ -221,9 +219,8 @@ namespace RadioArchipelago.UI
             if(!CanBrowse) {ResetCourierStrip();return;}
             int next=Wrap(snapTo);
             // Only a settled, owned hero can change equipment or PlayerPrefs.
-            if(!profile.HasItem(couriers.entries[next].id)) ShowCourier(next);
-            else if(next==courierSelection.SelectedIndex) ShowCourier(-1);
-            else courierSelection.Select(next);
+            DrawPortraits(next,true);
+            if(previewIndex<0 && next!=courierSelection.SelectedIndex) courierSelection.Select(next);
         }
     }
 }

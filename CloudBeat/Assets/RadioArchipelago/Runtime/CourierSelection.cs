@@ -93,9 +93,12 @@ namespace RadioArchipelago
             Changed?.Invoke();
         }
 
-        public CourierEquipmentDefinition SelectedEquipment(CourierEquipmentKind kind)
+        public CourierEquipmentDefinition SelectedEquipment(CourierEquipmentKind kind) =>
+            EquipmentFor(SelectedDefinition, kind);
+
+        private CourierEquipmentDefinition EquipmentFor(CourierDefinition hero, CourierEquipmentKind kind)
         {
-            string key = OutfitKey(SelectedId, kind);
+            string key = OutfitKey(hero.id, kind);
             int token = preferences.GetInt(key, int.MinValue);
             if (token != 0 && token != int.MinValue)
             {
@@ -104,8 +107,8 @@ namespace RadioArchipelago
             }
             // A missing or explicitly empty pre-bundle slot falls back to this
             // courier's own pack. Never overwrite the saved choice on read.
-            string initial = kind == CourierEquipmentKind.Backpack ? SelectedDefinition.defaultBackpackId
-                : kind == CourierEquipmentKind.Scarf && token == int.MinValue ? SelectedDefinition.defaultScarfId : null;
+            string initial = kind == CourierEquipmentKind.Backpack ? hero.defaultBackpackId
+                : kind == CourierEquipmentKind.Scarf && token == int.MinValue ? hero.defaultScarfId : null;
             return initial != null && Available(initial) ? catalog.FindEquipment(initial, kind) : null;
         }
 
@@ -136,11 +139,19 @@ namespace RadioArchipelago
             if (changed) Changed?.Invoke();
         }
 
-        public void ApplyTo(UnityEngine.GameObject actor)
+        public void ApplyTo(UnityEngine.GameObject actor) => ApplyTo(actor, SelectedDefinition);
+
+        // Reading a carousel preview must never commit a different hero or outfit.
+        internal void ApplyTo(UnityEngine.GameObject actor, CourierDefinition hero)
         {
             if (actor != null && actor.TryGetComponent<CourierWardrobeRig>(out var wardrobe))
-                wardrobe.Apply(SelectedEquipment(CourierEquipmentKind.Backpack), SelectedEquipment(CourierEquipmentKind.Hat),
-                    SelectedEquipment(CourierEquipmentKind.Scarf));
+            {
+                if (!Available(hero.id))
+                    wardrobe.Apply(catalog.FindEquipment(hero.defaultBackpackId, CourierEquipmentKind.Backpack), null, null);
+                else
+                    wardrobe.Apply(EquipmentFor(hero, CourierEquipmentKind.Backpack), EquipmentFor(hero, CourierEquipmentKind.Hat),
+                        EquipmentFor(hero, CourierEquipmentKind.Scarf));
+            }
         }
 
         private static string OutfitKey(string courierId, CourierEquipmentKind kind) =>

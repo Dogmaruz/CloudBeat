@@ -26,7 +26,9 @@ namespace RadioArchipelago.Editor
     public static class CourierSwipeReview
     {
         const string Key = "RadioArchipelago.CourierSwipeReview";
-        const string Folder = "Library/RadioArchipelago/CourierSwipe";
+        static string Folder => "Library/RadioArchipelago/" + (Purchase ? "CourierPurchase" : "CourierSwipe");
+        static bool Purchase => SessionState.GetBool(Key+".purchase",false);
+        internal static bool MobilePurchase => Active && Purchase;
         const string Pilot = "Assets/RadioArchipelago/Scenes/EmeraldAbyssPilot.unity";
         const string Guide = "DancingCatsClone.v1.howToPlaySeen";
         const string CatalogPath = "Assets/RadioArchipelago/Content/CourierCatalog.asset";
@@ -46,7 +48,7 @@ namespace RadioArchipelago.Editor
         {
             public string state = "running", error, output, step;
             public string scope = "Game View, virtual touchscreen and mouse, actual InputSystemUIInputModule. Temporary profile with three unlocked heroes.";
-            public int fps = Fps, frames, touchSwipes, mouseSwipes, preferencesChecked;
+            public int fps = Fps, frames, touchSwipes, mouseSwipes, preferencesChecked, modelChecks, dragMismatches;
             public bool stripMotion, podiumMotion, wraparound, shortDrag, lockedPreview, offerCancelled, tap, doubleStep, resized;
             public bool preferencesRestored, inputRestored, viewRestored, sceneClean;
             public List<string> screenshots = new();
@@ -71,14 +73,18 @@ namespace RadioArchipelago.Editor
         }
 
         [MenuItem("Radio Archipelago/Review courier swipes")]
-        public static void Begin()
+        public static void Begin() => Begin(false);
+        public static void BeginPurchase() => Begin(true);
+        static void Begin(bool purchase)
         {
             Require(!Active && !EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling &&
                 !EditorApplication.isUpdating && !EditorApplication.isPaused && CleanPilot() &&
                 !SessionState.GetBool("RadioArchipelago.EditorReview.viewCaptured",false),"Start from the saved, idle public pilot scene.");
             var catalog = AssetDatabase.LoadAssetAtPath<CourierCatalog>(CatalogPath);
             var keys = catalog.entries.SelectMany(h => Enum.GetNames(typeof(CourierEquipmentKind))
-                .Select(kind => "RadioArchipelago.v1.outfit."+h.id+"."+kind)).Append(Guide).Append(CourierSelection.PreferenceKey);
+                .Select(kind => "RadioArchipelago.v1.outfit."+h.id+"."+kind)).Append(Guide)
+                .Append(CourierSelection.PreferenceKey).Append(RadioMenuPresenter.LanguageKey);
+            SessionState.SetBool(Key+".purchase",purchase);
             var backup = new Backup
             {
                 hadProfile = PlayerPrefs.HasKey(PlayerJourney.SaveKey),
@@ -87,6 +93,7 @@ namespace RadioArchipelago.Editor
                 delta = Time.captureDeltaTime
             };
             report = new Report { output = Folder+"/"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"), step = "initialization" };
+            if(purchase) report.scope="Deferred Android menu, touch purchase, swipe and actual podium mesh before Play.";
             Directory.CreateDirectory(report.output+"/Frames");
             Persist();
             SessionState.SetString(Key+".backup",JsonUtility.ToJson(backup));
@@ -99,6 +106,11 @@ namespace RadioArchipelago.Editor
                 RadioEditorValidation.SelectGameViewSize(494,876);
                 var profile = new JourneySnapshot { gold=Stars, selectedSong=RadioIslandMenuPolicy.SongId(0) };
                 profile.ownedCosmetics.AddRange(new[] { catalog.entries[0].id, catalog.entries[1].id, catalog.entries.Last().id });
+                if(purchase)
+                {
+                    profile.gold=1500;
+                    profile.ownedCosmetics.AddRange(new[]{"miro","backpack_Miro","rumi","backpack_Rumi","soli","backpack_Soli"});
+                }
                 foreach(var entry in backup.keys) PlayerPrefs.DeleteKey(entry.key);
                 PlayerPrefs.SetString(PlayerJourney.SaveKey,JsonUtility.ToJson(profile));
                 PlayerPrefs.SetInt(CourierSelection.PreferenceKey,CourierSelection.HeroToken(catalog.entries[0].id));
@@ -113,9 +125,19 @@ namespace RadioArchipelago.Editor
             !SceneManager.GetActiveScene().isDirty && (EditorSceneManager.playModeStartScene==null ||
             AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene)==Pilot);
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void PrepareMobileMenu()
+        {
+            if(!MobilePurchase || !Application.isPlaying) return;
+            var stage=Object.FindAnyObjectByType<World.IslandStagePresentation>(FindObjectsInactive.Include);
+            if(stage && stage.gameObject.scene.path==Pilot && stage.Definition && !EditorUtility.IsPersistent(stage))
+                MobileMenuScene.DetachStage(stage);
+        }
+
         static void OnMode(PlayModeStateChange mode)
         {
             if(!Active) return;
+            if(mode==PlayModeStateChange.EnteredPlayMode) PrepareMobileMenu();
             if(mode==PlayModeStateChange.ExitingPlayMode)
             {
                 EditorApplication.update -= Tick;
@@ -202,8 +224,24 @@ namespace RadioArchipelago.Editor
                 return RectTransformUtility.WorldToScreenPoint(canvas.renderMode==RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera,
                     rect.TransformPoint(rect.rect.center));
             }
+            void PodiumModel(int shown, bool dragging=false)
+            {
+                var preview=canvas.GetComponentsInChildren<CourierMenuPreview>().Single();
+                var camera=preview.PreviewCamera;
+                var actual=camera.transform.parent.GetComponentsInChildren<CourierMotion>().Single();
+                var portrait=Rect(Middle).GetComponentsInChildren<Image>().Single(image=>image.name=="Portrait");
+                Require(portrait.sprite==heroes[shown].icon,"Wrong centre portrait for "+heroes[shown].id);
+                Require(camera.isActiveAndEnabled && camera.targetTexture==preview.Texture && preview.Texture.IsCreated() &&
+                    preview.GetComponent<RawImage>().texture==preview.Texture,"Podium camera disconnected.");
+                if(dragging && actual.name!="Preview_"+heroes[shown].id) Current.dragMismatches++;
+                else Require(actual.name=="Preview_"+heroes[shown].id &&
+                        actual.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r=>r.enabled && r.isVisible),
+                    $"Expected {heroes[shown].id}, got {actual.name} on the podium.");
+                Current.modelChecks++;
+            }
             void State(int shown, int selected)
             {
+                PodiumModel(shown);
                 var label=Rect("SelectedCourierName").GetComponent<TMP_Text>().text;
                 var slot=Rect(Middle);
                 var icon=slot.GetComponentsInChildren<Image>().Single(image=>image.name=="Portrait");
@@ -219,7 +257,7 @@ namespace RadioArchipelago.Editor
             IEnumerator Gesture(string area, float steps, bool useTouch, int frames=14)
             {
                 var from=Center(area);
-                float stride=Center("NextCourierButton").x-Center(Middle).x;
+                float stride=steps==0 ? 1 : Center("NextCourierButton").x-Center(Middle).x;
                 Require(stride>0,"No horizontal portrait spacing.");
                 if(Mathf.Abs(steps)>1)from.x+=Mathf.Sign(steps)*stride;
                 var to=from-Vector2.right*(steps*stride);
@@ -250,6 +288,12 @@ namespace RadioArchipelago.Editor
                     }
                     if(useTouch) Current.touchSwipes++; else Current.mouseSwipes++;
                     yield return Wait(3);
+                    if(Purchase)
+                    {
+                        var sprite=Rect(Middle).GetComponentsInChildren<Image>().Single(image=>image.name=="Portrait").sprite;
+                        if(Current.step=="after purchase") Capture("04-during");
+                        PodiumModel(Array.FindIndex(heroes,h=>h.icon==sprite),true);
+                    }
                 }
                 Send(useTouch,to,Phase.Ended);
                 yield return Wait(14);
@@ -259,6 +303,73 @@ namespace RadioArchipelago.Editor
             yield return Wait(12);
             Require(Screen.width==494 && Screen.height==876 && EventSystem.current.currentInputModule is InputSystemUIInputModule,
                 "Expected 494x876 and the real Input System UI module.");
+            if(Purchase)
+            {
+                Require(game.Map==null && !game.Actor.gameObject.activeInHierarchy,"Expected a deferred mobile start.");
+                PodiumModel(0);
+                Capture("01-start");
+                Current.step="open workshop";
+                yield return Gesture("Navigation_Workshop",0,true);
+                var list=Rect("OutfitScroll").GetComponent<ScrollRect>();
+                list.verticalNormalizedPosition=.25f;
+                yield return Wait(5);
+                Current.step="buy Boro";
+                yield return Gesture("WorkshopItem_Hero_6",0,true);
+                yield return Gesture("BuyForStars",0,true);
+                int balance=1500-CourierPrices.Price("boro");
+                Require(game.Progression.HasItem("boro") && game.Progression.Gold==balance,"Purchase failed.");
+                Capture("02-owned");
+                yield return Gesture("Navigation_Play",0,true);
+                Capture("03-home");
+                PodiumModel(6);
+                Current.step="after purchase";
+                yield return Gesture(Middle,1,true);
+                yield return Wait(Fps);
+                Capture("05-settled");
+                PodiumModel(7);
+                Current.step="both directions";
+                yield return Gesture(Podium,-1,true);
+                PodiumModel(6);
+                yield return Gesture(Middle,-1,true);
+                PodiumModel(5);
+                yield return Gesture(Middle,-1,true);
+                PodiumModel(4);
+                Capture("06-miro");
+                Require(game.Progression.Gold==balance,"Swiping changed the wallet.");
+                Current.step="start selected";
+                yield return Gesture("PlayButton",0,true);
+                while(game.Phase==RunPhase.Menu)yield return End;
+                var runner=game.IslandStage.GetComponentInChildren<CourierLightingRig>();
+                Require(game.Phase==RunPhase.Playing && runner && runner.transform.parent.GetComponentInChildren<CourierMotion>().name=="miro",
+                    "Wrong courier entered the run.");
+                Capture("07-start");
+                Require(Application.targetFrameRate==60 && game.IslandStage.Camera.cullingMask!=0,
+                    "Gameplay did not restore the world camera.");
+                game.Pause();
+                yield return End;
+                Require(Application.targetFrameRate==30,"Pause still renders at gameplay speed.");
+                game.Resume();
+                Require(Application.targetFrameRate==60,"Resume did not restore the gameplay rate.");
+                game.Home();
+                yield return Wait(8);
+                Require(Application.targetFrameRate==30 && game.IslandStage.Camera.cullingMask==0,
+                    "The hidden island is still rendered behind the menu.");
+                yield return Gesture(Middle,1,true);
+                PodiumModel(5);
+                Capture("08-return");
+                yield return Gesture(Middle,1,true);
+                PodiumModel(6);
+                Capture("09-boro");
+                yield return Gesture("PlayButton",0,true);
+                while(game.Phase==RunPhase.Menu)yield return End;
+                Require(game.IslandStage.Camera.cullingMask!=0 && Application.targetFrameRate==60,"Re-entry hid the island.");
+                var second=game.IslandStage.GetComponentInChildren<CourierLightingRig>();
+                Require(second && second.transform.parent.GetComponentInChildren<CourierMotion>().name=="boro",
+                    "Purchased courier not applied on second run.");
+                Require(Current.dragMismatches==0,"Displayed a stale hero during the drag.");
+                Current.step="complete";
+                yield break;
+            }
             State(0,0);
             Capture("01-start");
             recording=true;

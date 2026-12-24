@@ -127,6 +127,7 @@ namespace CloudBeat.Game.Editor
                     case "piko-playtest": IslandPilotPlayReview.BeginPublicIsland("PikoSela"); break;
                     case "piko-springs": RadioArchipelago.Editor.PikoSpringChecks.Run(); break;
                     case "courier-swipe": RadioArchipelago.Editor.CourierSwipeReview.Begin(); break;
+                    case "courier-purchase": RadioArchipelago.Editor.CourierSwipeReview.BeginPurchase(); break;
                     case "grove-regatta-bake":
                         RequireEditMode();
                         foreach (string island in new[] { "StarGrove", "CloudRegatta" })
