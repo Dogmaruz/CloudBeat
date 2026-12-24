@@ -21,27 +21,24 @@ namespace RadioArchipelago.Editor
         static void IncludeAssetPackApi(string module, XmlElement application)
         {
             var gradle=Path.Combine(module,"build.gradle");
-            const string dependency="com.google.android.play:asset-delivery:2.3.0";
+            // 2.3 adds WorkManager, WAKE_LOCK and boot receivers for background delivery.
+            const string dependency="com.google.android.play:asset-delivery:2.2.2";
             if(!File.ReadAllText(gradle).Contains(dependency))
                 File.AppendAllText(gradle,"\ndependencies { implementation '"+dependency+"' }\n",Utf8);
 
             // The library looks up the extraction components during initialization.
             // They are private to the app. No external delivery jobs are used.
-            const string prefix="com.google.android.play.core.assetpacks.";
-            foreach(var name in new[]{"AssetPackExtractionService","SessionStateBroadcastReceiver"})
+            const string service="com.google.android.play.core.assetpacks.AssetPackExtractionService";
+            var entry=application.ChildNodes.OfType<XmlElement>().FirstOrDefault(n=>
+                n.Name=="service" && n.GetAttribute("name",Android)==service);
+            if(entry==null)
             {
-                var tag=name.EndsWith("Service") ? "service" : "receiver";
-                var entry=application.ChildNodes.OfType<XmlElement>().FirstOrDefault(n=>
-                    n.Name==tag && n.GetAttribute("name",Android)==prefix+name);
-                if(entry==null)
-                {
-                    entry=application.OwnerDocument.CreateElement(tag);
-                    entry.SetAttribute("name",Android,prefix+name);
-                    application.AppendChild(entry);
-                }
-                entry.SetAttribute("exported",Android,"false");
-                entry.SetAttribute("replace",Tools,"android:exported");
+                entry=application.OwnerDocument.CreateElement("service");
+                entry.SetAttribute("name",Android,service);
+                application.AppendChild(entry);
             }
+            entry.SetAttribute("exported",Android,"false");
+            entry.SetAttribute("replace",Tools,"android:exported");
         }
 
         // A 108 dp adaptive layer shows only its central 72 dp at rest.
