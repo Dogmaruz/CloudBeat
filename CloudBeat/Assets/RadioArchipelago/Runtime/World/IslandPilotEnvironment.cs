@@ -94,7 +94,10 @@ namespace RadioArchipelago.World
         {
             ActiveQuality = quality;
             bool low = quality == IslandQualityMode.Economy, rich = quality == IslandQualityMode.Rich;
-            runtimePipeline.renderScale = rich ? 1 : low ? .8f : .9f;
+            bool android = Application.platform == RuntimePlatform.Android;
+            runtimePipeline.renderScale = rich ? 1f : low ? (android ? .75f : .8f) : (android ? .82f : .9f);
+            // Island shaders sample depth, but none sample the opaque color copy.
+            if (Application.isMobilePlatform) runtimePipeline.supportsCameraOpaqueTexture = false;
             runtimePipeline.msaaSampleCount = rich ? 4 : 2;
             runtimePipeline.mainLightShadowmapResolution = low ? 1024 : 2048;
             runtimePipeline.shadowCascadeCount = rich ? 4 : low ? 1 : 2;
@@ -120,7 +123,8 @@ namespace RadioArchipelago.World
         {
             if (controller == null || controller.Progression == null) return;
             bool show=controller.Progression.State.settings.postProcessing;
-            if (cameraData != null && cameraData.renderPostProcessing!=show) cameraData.renderPostProcessing=show;
+            bool cameraEffects=show && !controller.MenuWorldHidden;
+            if (cameraData != null && cameraData.renderPostProcessing!=cameraEffects) cameraData.renderPostProcessing=cameraEffects;
             if (atmosphere != null && atmosphere.enabled!=show) atmosphere.enabled=show;
         }
 

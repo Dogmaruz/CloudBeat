@@ -110,8 +110,9 @@ namespace CloudBeat.Game
             if (_initialized) throw new InvalidOperationException("The game has already started.");
             if (_catalog == null) throw new InvalidOperationException("The game must be composed before startup.");
             _initialized = true;
-            Application.runInBackground = true;
-            Application.targetFrameRate = 60;
+            Application.runInBackground = Application.platform != RuntimePlatform.Android;
+            _mobileRendering = Application.isMobilePlatform;
+            Application.targetFrameRate = _mobileRendering ? 30 : 60;
             Screen.orientation = ScreenOrientation.Portrait;
             Songs = _catalog.Songs;
             if (Presenter is RadioArchipelago.UI.RadioMenuPresenter) _couriers.BindWardrobe(Progression);
@@ -140,15 +141,17 @@ namespace CloudBeat.Game
             if (islandStage && !islandStage.Definition && Presenter is RadioArchipelago.UI.RadioMenuPresenter)
             {
                 OpeningOnMenu=true;
+                // Keep the Android presentation path for deferred-start reviews
+                // even after BindPendingIsland clears OpeningOnMenu.
+                _mobileRendering = true;
                 Selected=selected;
                 Phase=RunPhase.Menu;
                 _sessionFactory.Begin();
                 Actor.gameObject.SetActive(false);
                 _stageRig=Instantiate(Assets.Prefab("Environment1"),transform).transform;
                 _camera=_stageRig.GetComponentInChildren<Camera>(true);
-                _camera.cullingMask=0;
                 _camera.backgroundColor=new Color(.27f,.76f,1f);
-                _camera.clearFlags=CameraClearFlags.SolidColor;
+                ApplyPhaseRendering(Progression.State.settings.postProcessing);
                 StartMenuAudio();
             }
             else Prepare(selected, RunPhase.Menu);
@@ -824,6 +827,7 @@ namespace CloudBeat.Game
                 var settings = Progression.State.settings;
                 ApplySavedMix();
                 _renderSettings.Apply(_camera, settings.postProcessing);
+                ApplyPhaseRendering(settings.postProcessing);
             }
             Changed?.Invoke();
         }

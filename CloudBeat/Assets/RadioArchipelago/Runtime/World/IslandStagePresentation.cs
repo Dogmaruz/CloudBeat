@@ -1291,6 +1291,7 @@ namespace RadioArchipelago.World
 
         private void LateUpdate()
         {
+            if (game && game.MenuWorldHidden) return;
             if (rooftopMotion != null)
                 rooftopMotion.Tick(game != null && game.Phase == RunPhase.Paused ? 0 : Mathf.Min(Time.unscaledDeltaTime, .1f));
             if (game != null && game.Actor != null && (game.Phase == RunPhase.Dead || game.WinSequence))
