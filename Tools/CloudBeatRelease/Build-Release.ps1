@@ -13,7 +13,7 @@ param(
     [Parameter(Mandatory)][string]$KeyAlias,
     [Parameter(Mandatory)][string]$CertificateSha256,
     [Parameter(Mandatory)][ValidateRange(0,2100000000)][int]$LastVersionCode,
-    [ValidateRange(2,2100000000)][int]$VersionCode=2,
+    [Parameter(Mandatory)][ValidateRange(2,2100000000)][int]$VersionCode,
     [switch]$CheckOnly
 )
 Set-StrictMode -Version Latest
@@ -55,8 +55,11 @@ if(Test-Path -LiteralPath $output){throw 'This release output exists. Select a n
 if(!(Test-Path -LiteralPath $unity)){throw 'Missing Unity 6000.5.5f1'}
 if($CheckOnly){Write-Output "Public configuration and paths checked for $version ($VersionCode). Signing not attempted.";return}
 
-$work=Join-Path $env:TEMP ('CloudBeatRelease-'+[guid]::NewGuid().ToString('N').Substring(0,10))
+$tempRoot=(Resolve-Path -LiteralPath $env:TEMP).ProviderPath
+$job=[guid]::NewGuid().ToString('N')
+$work=Join-Path $tempRoot "CloudBeatRelease-$job"
 New-Item -Path $work -ItemType Directory | Out-Null
+Set-Content -LiteralPath "$work/.cloudbeat-build" -Value $job -NoNewline
 Write-Output "Isolated project and private build logs: $work"
 foreach($part in 'Assets','Packages','ProjectSettings','Library/PackageCache','Library/PackageManager'){
     $source=Join-Path $project $part
@@ -105,3 +108,19 @@ New-Item -ItemType Directory -Path $output|Out-Null
 Copy-Item -LiteralPath $apk,"$stage/sources.txt","$stage/verification.json" -Destination $output
 if((Get-FileHash -LiteralPath "$output/CloudBeat-release.apk").Hash -ne $expected){throw 'APK copy mismatch'}
 Write-Output "Verified local release at $output. No upload performed."
+
+# Remove only this job's disposable Unity copy after export and verification.
+try {
+    $item=Get-Item -LiteralPath $work -Force
+    if(!$item.PSIsContainer -or $item.Parent.FullName -ne $tempRoot -or
+       $item.Name -cne "CloudBeatRelease-$job" -or $job -cnotmatch '^[a-f0-9]{32}$' -or
+       $item.Attributes -band [IO.FileAttributes]::ReparsePoint -or
+       (Get-ChildItem -LiteralPath $item.FullName -Force -Recurse -Attributes ReparsePoint | Select-Object -First 1) -or
+       (Test-Path -LiteralPath "$work/.git") -or
+       (Get-Content -LiteralPath "$work/.cloudbeat-build" -Raw) -cne $job){
+        throw 'Unexpected build folder or link'
+    }
+    Remove-Item -LiteralPath $item.FullName -Recurse -ErrorAction Stop
+} catch {
+    Write-Warning "Release preserved. Temporary copy requires inspection: $work. $_"
+}
