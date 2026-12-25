@@ -62,6 +62,7 @@ namespace RadioArchipelago.UI
         private int displayedLap;
         private TMP_Text soundValue, vibrationValue, effectsValue;
         private CloudSongProgress songProgress;
+        private CloudComboFlash comboFlash;
         private UnityEngine.UI.Button resumeButton, nextButton, reviveButton;
         private TMP_Text reviveLabel;
         private GameObject readyPrompt;
@@ -712,6 +713,8 @@ namespace RadioArchipelago.UI
             var track=Rect("ProgressTrack",hud.transform,new Vector2(.08f,.8865f),new Vector2(.92f,.896f));
             songProgress=track.gameObject.AddComponent<CloudSongProgress>();
             songProgress.raycastTarget=false;
+            comboFlash=Rect("ComboFlash",hud.transform,Vector2.zero,Vector2.one).gameObject.AddComponent<CloudComboFlash>();
+            comboFlash.Initialize(resources.Load<Texture2D>("CloudBeat/Combo"),English);
             BuildStarRunCounter();
             var badge=CloudButtonFace.Add(Rect("LapBadge",hud.transform,new Vector2(.405f,.811f),new Vector2(.96f,.877f)),Paper);
             Lift(badge,2);
@@ -926,6 +929,9 @@ namespace RadioArchipelago.UI
                 TickLapCloud();
             }
             if(game.Score!=lastScore) {lastScore=game.Score;hudScore.text=lastScore.ToString("N0");}
+            if(phaseChanged || game.WinSequence || !profile.State.settings.postProcessing) comboFlash.enabled=false;
+            else if(game.Phase==RunPhase.Playing && lastStreak>=0 && game.Streak!=lastStreak)
+                comboFlash.OnStreak(game.Streak,game.ScoreMultiplier,game.Endless || runPurse.activeSelf);
             if(game.Streak!=lastStreak)
             {
                 lastStreak=game.Streak;
@@ -1149,6 +1155,11 @@ namespace RadioArchipelago.UI
             if(dailyAd && game.Phase==RunPhase.Menu && view=="Workshop" && Time.unscaledTime>=nextGiftCheck)
                 RefreshGiftDate();
             TickLapCloud();
+            if(comboFlash.enabled)
+            {
+                if(game.WinSequence || game.LapCloud>.001f) comboFlash.enabled=false;
+                else comboFlash.Tick(game.Endless || runPurse.activeSelf);
+            }
             if(game.Phase==RunPhase.Playing || (guideScreen && guideScreen.activeSelf)) UpdateGuide();
             if(home.activeInHierarchy)
             {

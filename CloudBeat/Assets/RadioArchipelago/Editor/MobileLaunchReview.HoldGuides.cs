@@ -34,6 +34,9 @@ namespace RadioArchipelago.Editor
             game.Music.Stop();
             var track=menu.UICanvas.GetComponentInChildren<CloudSongProgress>(true);
             Require(track && track.canvasRenderer && !track.raycastTarget,"Missing or interactive song progress.");
+            var combo=menu.UICanvas.GetComponentInChildren<CloudComboFlash>(true);
+            Require(combo && combo.mainTexture && !combo.raycastTarget && !combo.enabled,"Invalid initial combo HUD.");
+            int lastStreak=0, milestones=0;
             var beads=game.Tiles.Where(t=>t.element.id==9).ToArray();
             Require(beads.Count(t=>t.element.sourceIndex==15)==2 && beads.Count(t=>t.element.sourceIndex==58)==1,
                 "The musical checkpoints have changed.");
@@ -54,6 +57,17 @@ namespace RadioArchipelago.Editor
                 Require(game.Phase==RunPhase.Playing,"Miss at "+game.GameTime);
                 Require(track.isActiveAndEnabled && Mathf.Abs(track.Progress-game.Progress)<.001f,
                     "Song progress detached from the run clock.");
+                if(game.Streak!=lastStreak)
+                {
+                    lastStreak=game.Streak;
+                    if(lastStreak is 2 or 8 or 16 or 24)
+                    {
+                        milestones++;
+                        Require(combo.isActiveAndEnabled==game.Progression.State.settings.postProcessing,
+                            "Incorrect milestone feedback at "+lastStreak);
+                    }
+                    if(lastStreak<2) Require(!combo.enabled,"Flash before a streak.");
+                }
                 if(game.GameTime<samples[next].Item1)continue;
                 string label=samples[next++].Item2;
                 int visible=guides.Count(r=>r.enabled && r.gameObject.activeInHierarchy);
@@ -75,6 +89,7 @@ namespace RadioArchipelago.Editor
                     game.Music.Stop();
                 }
             }
+            Require(milestones==4,"Expected the first streak and three multiplier increases.");
             Require(next==samples.Length && beads.Where(t=>t.element.sourceIndex==58).Single().consumed,"Missing exit.");
         }
     }
