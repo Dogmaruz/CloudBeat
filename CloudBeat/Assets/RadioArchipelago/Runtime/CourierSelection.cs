@@ -70,6 +70,7 @@ namespace RadioArchipelago
         }
 
         private bool Available(string id) => wardrobe==null || wardrobe.HasItem(id);
+        internal bool CanEquip(CourierDefinition hero) => Available(hero.id);
         public static int HeroToken(string id) => -StableToken(id);
 
         public static int IndexForSavedHero(CourierCatalog catalog, int value)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -15,7 +16,34 @@ namespace RadioArchipelago.UI
         private UnityEngine.UI.RawImage image;
         private GameObject rig, actor;
         private Camera previewCamera;
-        private GameObject lighting;
+        // Only the podium keeps fitted models. Inactive ones share the same camera and
+        // render target, with no animation, lighting or rendering work while hidden.
+        private sealed class FittedModel
+        {
+            public GameObject actor, lighting;
+            public Transform left, right;
+            public Vector3 leftSole, rightSole, rest;
+            public float heightLimit;
+            public bool owned;
+
+            public void Show(bool visible)
+            {
+                actor.SetActive(visible);
+                lighting.SetActive(visible);
+            }
+
+            public void Release()
+            {
+                Show(false);
+                Destroy(actor);
+                Destroy(lighting);
+            }
+        }
+
+        private readonly Dictionary<CourierDefinition,FittedModel> models = new();
+        private FittedModel current;
+        private CourierDefinition lastSelected;
+        private float nextWarmup;
         private RenderTexture texture;
         private Vector3 restPosition;
         private Quaternion restRotation;
@@ -99,13 +127,9 @@ namespace RadioArchipelago.UI
             rig.SetActive(isActiveAndEnabled);
         }
 
-        private void Rebuild()
+        private FittedModel Fit(CourierDefinition definition)
         {
-            rebuildPending = false;
-            if (actor != null) { actor.SetActive(false); Destroy(actor); }
-            var definition = requested ?? selection.SelectedDefinition;
-            if (definition == null || definition.prefab == null) return;
-            actor = Instantiate(definition.prefab, rig.transform, false);
+            var actor = Instantiate(definition.prefab, rig.transform, false);
             selection.ApplyTo(actor, definition);
             actor.name = "Preview_" + definition.id;
             actor.transform.localRotation = Quaternion.Euler(0,previewYaw,0);
@@ -114,7 +138,7 @@ namespace RadioArchipelago.UI
             foreach (var collider in actor.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
             foreach (var body in actor.GetComponentsInChildren<Rigidbody>(true)) { body.isKinematic=true; body.detectCollisions=false; }
             var renderers = actor.GetComponentsInChildren<Renderer>(true);
-            if (renderers.Length == 0) return;
+            if (renderers.Length == 0) throw new InvalidOperationException("Empty preview: " + definition.id);
             var motion = actor.GetComponentInChildren<CourierMotion>();
             if (motion != null) motion.ResetMotion();
             Bounds bodyBounds = CourierVisualBounds.MeasureBody(renderers);
@@ -128,22 +152,22 @@ namespace RadioArchipelago.UI
             }
             var feet = footL != null && footR != null ? (footL.position + footR.position) * .5f : bodyBounds.center;
             actor.transform.position += rig.transform.position - new Vector3(feet.x, bodyBounds.min.y, feet.z);
-            leftFoot = footL; rightFoot = footR;
-            if (leftFoot != null && rightFoot != null)
+            var model = new FittedModel { actor = actor, left = footL, right = footR,
+                rest = actor.transform.localPosition, owned = selection.CanEquip(definition) };
+
+            if (footL != null && footR != null)
             {
-                var leftContact = leftFoot.position; leftContact.y = rig.transform.position.y;
-                var rightContact = rightFoot.position; rightContact.y = rig.transform.position.y;
-                leftSole = leftFoot.InverseTransformPoint(leftContact);
-                rightSole = rightFoot.InverseTransformPoint(rightContact);
+                var leftContact = footL.position; leftContact.y = rig.transform.position.y;
+                var rightContact = footR.position; rightContact.y = rig.transform.position.y;
+                model.leftSole = footL.InverseTransformPoint(leftContact);
+                model.rightSole = footR.InverseTransformPoint(rightContact);
             }
-            restPosition = actor.transform.localPosition;
-            restRotation = actor.transform.localRotation;
             if (!portraitLayout)
             {
                 // Fit tall antennae and winter hats below the logotype. Recalculate
                 // on outfit changes only, never by sampling a skinned mesh per frame.
                 float height=CourierVisualBounds.Measure(renderers).max.y-rig.transform.position.y;
-                heightLimit=Mathf.Min(.485f,.279f*(2*ViewHalfHeight)/Mathf.Max(BodyHeight,height));
+                model.heightLimit=Mathf.Min(.485f,.279f*(2*ViewHalfHeight)/Mathf.Max(BodyHeight,height));
             }
             if (portraitLayout)
             {
@@ -153,27 +177,80 @@ namespace RadioArchipelago.UI
                 cameraPosition.y = full.center.y - rig.transform.position.y;
                 previewCamera.transform.localPosition = cameraPosition;
             }
-            if (lighting != null) { lighting.SetActive(false); Destroy(lighting); }
-            lighting = new GameObject("Courier lighting"); lighting.transform.SetParent(rig.transform, false);
-            lighting.AddComponent<CourierLightingRig>().Initialize(selection.Lighting, actor, Vector3.forward, 1 << 12, portrait:true);
+            model.lighting = new GameObject("Courier lighting");
+            model.lighting.transform.SetParent(rig.transform, false);
+            model.lighting.AddComponent<CourierLightingRig>().Initialize(selection.Lighting, actor, Vector3.forward, 1 << 12, portrait:true);
+            return model;
+        }
+
+        private void Rebuild()
+        {
+            rebuildPending = false;
+            var definition = requested ?? selection.SelectedDefinition;
+            if (definition == null || !definition.prefab) return;
+            if (current != null)
+            {
+                if (portraitLayout) current.Release();
+                else current.Show(false);
+            }
+            if (portraitLayout || !models.TryGetValue(definition, out current))
+            {
+                current = Fit(definition);
+                if (!portraitLayout) models.Add(definition, current);
+            }
+            else current.Show(true);
+
+            actor = current.actor;
+            restPosition = current.rest;
+            restRotation = Quaternion.Euler(0,previewYaw,0);
+            actor.transform.SetLocalPositionAndRotation(restPosition, restRotation);
+            leftFoot = current.left; rightFoot = current.right;
+            leftSole = current.leftSole; rightSole = current.rightSole;
+            heightLimit = current.heightLimit;
             displayed = definition;
+            nextWarmup = Time.unscaledTime + .12f;
+        }
+
+        // Fill the two nearest slots first, at most one fit per idle frame.
+        internal void WarmNeighbour()
+        {
+            var entries = selection.Catalog.entries;
+            if (portraitLayout || !isActiveAndEnabled || !actor || models.Count >= entries.Length ||
+                Time.unscaledTime < nextWarmup) return;
+            int centre = Array.IndexOf(entries, displayed);
+            for (int step=1; step<entries.Length; step++)
+            {
+                int offset = (step % 2 == 1) ? (step+1)/2 : -step/2;
+                var definition = entries[(centre + offset + entries.Length) % entries.Length];
+                if (models.ContainsKey(definition)) continue;
+                var model = Fit(definition);
+                model.Show(false);
+                models.Add(definition, model);
+                nextWarmup = Time.unscaledTime + .08f;
+                return;
+            }
         }
 
         private void SelectionChanged()
         {
-            // Equipment can change without a change of hero.
-            bool outfitChanged = requested == selection.SelectedDefinition && displayed == requested;
-            RequestModel(selection.SelectedDefinition, outfitChanged && !browsing);
-            browsing = false;
+            var next = selection.SelectedDefinition;
+            // A purchase or equipment change invalidates just this outfit, including
+            // changes made while the podium is hidden behind the workshop.
+            bool outfitChanged = lastSelected == next;
+            lastSelected = next;
+            if (models.TryGetValue(next, out var saved) &&
+                (outfitChanged || saved.owned != selection.CanEquip(next)))
+            {
+                models.Remove(next);
+                if (current == saved) { current = null; actor = null; }
+                saved.Release();
+            }
+            RequestModel(next, outfitChanged);
         }
-
-        private bool browsing;
 
         internal void ShowPortrait(CourierDefinition definition)
         {
-            if (portraitLayout) return;
-            browsing = definition != selection.SelectedDefinition;
-            RequestModel(definition, false);
+            if (!portraitLayout) RequestModel(definition, false);
         }
 
         private void RequestModel(CourierDefinition definition, bool refreshOutfit)

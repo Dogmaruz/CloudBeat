@@ -206,7 +206,11 @@ namespace RadioArchipelago.UI
 
         private void TickCourierStrip(float dt)
         {
-            if(!snapping) return;
+            if(!snapping)
+            {
+                if(swipeOwner==null && CanBrowse && modal==null) homePreview.WarmNeighbour();
+                return;
+            }
             snapTime+=dt;
             if(snapTime>=SnapSeconds) {CommitCourier();return;}
             float t=1-snapTime/SnapSeconds;
