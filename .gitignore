@@ -93,3 +93,6 @@ __pycache__/
 !/Docs/Release/CloudBeat1/Privacy/
 /Tools/*
 !/Tools/CloudBeatRelease/
+!/Tools/CloudBeatArt/
+/Tools/CloudBeatArt/*
+!/Tools/CloudBeatArt/ComboAtlas.cjs
