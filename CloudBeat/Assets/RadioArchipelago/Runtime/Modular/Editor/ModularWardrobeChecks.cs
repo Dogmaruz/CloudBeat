@@ -26,13 +26,15 @@ namespace RadioArchipelago.Editor
             {
                 catalog.entries = new[]
                 {
-                    new CourierDefinition { id = "signal", defaultBackpackId = "pack_tiko" },
+                    new CourierDefinition { id = "signal", defaultBackpackId = "pack_tiko", defaultScarfId = "scarf_tiko" },
                     new CourierDefinition { id = "sail", defaultBackpackId = "pack_lumen" }
                 };
                 catalog.equipment = new[]
                 {
                     new CourierEquipmentDefinition { id = "pack_tiko", kind = CourierEquipmentKind.Backpack },
                     new CourierEquipmentDefinition { id = "pack_lumen", kind = CourierEquipmentKind.Backpack },
+                    new CourierEquipmentDefinition { id = "scarf_tiko", kind = CourierEquipmentKind.Scarf },
+                    new CourierEquipmentDefinition { id = "pack_upgrade", kind = CourierEquipmentKind.Backpack },
                     new CourierEquipmentDefinition { id = "hat_one", kind = CourierEquipmentKind.Hat }
                 };
                 var store = new MemoryPreferences();
@@ -43,17 +45,23 @@ namespace RadioArchipelago.Editor
                 selection.Equip(CourierEquipmentKind.Hat, "hat_one");
                 selection.Equip(CourierEquipmentKind.Hat, "hat_one");
                 Require(notifications == 1, "An unchanged outfit must not rebuild the character.");
+                Require(selection.SelectedEquipment(CourierEquipmentKind.Scarf)?.id == "scarf_tiko", "Missing default scarf.");
+                selection.Equip(CourierEquipmentKind.Scarf, null);
+                selection.Equip(CourierEquipmentKind.Backpack, "pack_upgrade");
+                Require(selection.SelectedEquipment(CourierEquipmentKind.Backpack)?.id == "pack_upgrade", "Missing upgraded backpack.");
                 selection.Equip(CourierEquipmentKind.Backpack, null);
                 selection.Select(1);
                 Require(selection.SelectedEquipment(CourierEquipmentKind.Backpack)?.id == "pack_lumen", "A hero's outfit must not leak into another hero.");
                 Require(selection.SelectedEquipment(CourierEquipmentKind.Hat) == null, "New heroes must not inherit another hero's hat.");
                 selection.Select(0);
-                Require(selection.SelectedEquipment(CourierEquipmentKind.Backpack) == null, "The explicit unequipped choice must survive hero switching.");
+                Require(selection.SelectedEquipment(CourierEquipmentKind.Backpack)?.id == "pack_tiko", "Clearing an upgrade must restore the classic backpack.");
+                Require(selection.SelectedEquipment(CourierEquipmentKind.Scarf) == null, "The explicit unequipped choice must survive hero switching.");
                 Require(selection.SelectedEquipment(CourierEquipmentKind.Hat)?.id == "hat_one", "A hero must recover its own saved outfit.");
                 Array.Reverse(catalog.equipment);
                 var restored = new CourierSelection(catalog, store);
                 Require(restored.SelectedEquipment(CourierEquipmentKind.Hat)?.id == "hat_one", "Catalog reordering must not replace saved equipment.");
-                Require(restored.SelectedEquipment(CourierEquipmentKind.Backpack) == null, "The unequipped choice must survive service recreation.");
+                Require(restored.SelectedEquipment(CourierEquipmentKind.Backpack)?.id == "pack_tiko", "The classic backpack must survive service recreation.");
+                Require(restored.SelectedEquipment(CourierEquipmentKind.Scarf) == null, "The unequipped choice must survive service recreation.");
                 bool rejected = false;
                 try { restored.Equip(CourierEquipmentKind.Scarf, "hat_one"); } catch (ArgumentException) { rejected = true; }
                 Require(rejected && restored.SelectedEquipment(CourierEquipmentKind.Hat)?.id == "hat_one", "An equipment request for the wrong socket must not corrupt the outfit.");
