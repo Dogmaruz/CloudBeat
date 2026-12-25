@@ -14,8 +14,8 @@ namespace RadioArchipelago.UI
         static readonly Rect White = new(336, 656, 48, 48);
         Texture2D atlas;
         int tier;
-        bool english, belowBadges;
-        float started;
+        bool english;
+        float started, badgeOffset;
 
         public override Texture mainTexture => atlas;
 
@@ -35,7 +35,7 @@ namespace RadioArchipelago.UI
                 return;
             if (!atlas) return;
             tier = multiplier;
-            belowBadges = hasBadges;
+            badgeOffset = hasBadges ? 1f : 0f;
             started = Time.unscaledTime;
             enabled = true;
             SetVerticesDirty();
@@ -45,7 +45,8 @@ namespace RadioArchipelago.UI
         {
             if (!enabled) return;
             if (Time.unscaledTime - started >= Duration) { enabled = false; return; }
-            belowBadges |= hasBadges;
+            // The first collected star can bring the purse into view halfway through a flash.
+            if (hasBadges) badgeOffset = Mathf.MoveTowards(badgeOffset, 1f, 6f * Time.unscaledDeltaTime);
             SetVerticesDirty();
         }
 
@@ -66,7 +67,7 @@ namespace RadioArchipelago.UI
             if (alpha <= 0) return;
             Rect box = rectTransform.rect;
             float unit = Mathf.Min(box.width / 590f, box.height / 1120f);
-            float margin = belowBadges ? .20f : .116f;
+            float margin = Mathf.SmoothStep(.116f, .20f, badgeOffset);
             float rise = 18 * (1 - Ease(t / .18f)) - 12 * t - 24 * fade * fade;
             Vector2 origin = new(box.center.x, box.yMax - box.height * margin - (99 + rise) * unit);
 
