@@ -120,7 +120,7 @@ namespace RadioArchipelago.UI
         {
             if(house && house.IsShowing)
             {
-                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true) house.CloseEarly();
+                if(Keyboard.current?.escapeKey.wasPressedThisFrame==true) house.HandleBack();
                 return;
             }
             network?.Tick();

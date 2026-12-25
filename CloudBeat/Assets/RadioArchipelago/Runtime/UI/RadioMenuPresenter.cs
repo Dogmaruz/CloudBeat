@@ -1063,7 +1063,7 @@ namespace RadioArchipelago.UI
             if(game.Phase!=RunPhase.Results) return;
             if(CampaignComplete) AfterBreak(()=>{ GoHome(); Navigate("Atlas"); });
             else if(game.Endless) AfterBreak(()=>{ GoHome(); Navigate("Songs"); });
-            else if(game.WinSequence && NextIsland!=null) AfterBreak(()=>SelectNextSong(),betweenIslands:true);
+            else if(game.WinSequence && NextIsland!=null) AfterBreak(()=>SelectNextSong());
         }
 
         private void RefreshOverlay(bool suppressBonus=false)

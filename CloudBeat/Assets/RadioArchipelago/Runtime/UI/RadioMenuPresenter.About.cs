@@ -176,8 +176,8 @@ namespace RadioArchipelago.UI
 #else
             AboutHeading(L("Реклама в игре","In-game ads"));
 #endif
-            AboutText(L("При переходе на следующий остров может появиться реклама. После падения в обычном режиме можно один раз за забег посмотреть рекламу, чтобы продолжить игру. Начать заново можно без просмотра.",
-                "An ad may appear when moving to the next island. In normal mode you can watch an ad to revive once per run. You can always restart without watching."));
+            AboutText(L("После победы при выходе с экрана результатов может появиться реклама. После падения в обычном режиме можно один раз за забег посмотреть рекламу, чтобы продолжить игру. После поражения можно начать заново без просмотра.",
+                "An ad may appear when leaving the results screen after a win. In normal mode you can watch an ad to revive once per run. After a loss you can restart without watching."));
             AboutText(L("После победы можно по желанию посмотреть рекламу и один раз удвоить звёзды за этот забег. Если закрыть рекламу до получения награды, собранные звёзды сохранятся.",
                 "After a win you can watch an ad to double the stars from that run once. If you close the ad before earning the bonus, you keep the stars you collected."));
             AboutText(L("Игра может заранее загружать рекламу Яндекса, в том числе в меню. Если нет сети или объявление недоступно, игра может показать встроенную рекламу «Чародея затопленных руин».",

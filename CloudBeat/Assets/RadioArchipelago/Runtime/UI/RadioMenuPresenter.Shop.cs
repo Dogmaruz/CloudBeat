@@ -249,12 +249,10 @@ namespace RadioArchipelago.UI
             })) game.AcceptFailure();
         }
 
-        private void AfterBreak(Action proceed,bool betweenIslands=false)
+        private void AfterBreak(Action proceed)
         {
             if(ads.IsShowing) return;
-#if UNITY_EDITOR || CLOUDBEAT_YANDEX_DEMO || CLOUDBEAT_YANDEX_RELEASE
-            if(ads is CloudAdBreaks && !betweenIslands) { proceed(); return; }
-#endif
+            // The ad provider checks the finished run, independent of the exit button.
             if(!ads.TryShowInterstitial(proceed)) proceed();
         }
     }

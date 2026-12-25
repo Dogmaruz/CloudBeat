@@ -63,6 +63,12 @@ namespace RadioArchipelago.UI
 
         public void CloseEarly() => Finish(false);
 
+        internal void HandleBack()
+        {
+            // Back may have just opened the card from the results screen.
+            if (Time.frameCount != skipFrame) CloseEarly();
+        }
+
         void Finish(bool watched)
         {
             if (!IsShowing) return;

@@ -184,6 +184,41 @@ namespace RadioArchipelago.Editor
             Press("HomeButton");
             yield return end;
             CheckClosed();
+            // Repeat the same song from Ready or the menu. A transition belongs
+            // to the completed run and must not fire again at the next start.
+            menu.SetReviewUplink(false);
+            foreach(var exit in new[]{"RetryButton","HomeButton","Back"})
+            {
+                var won=StarShopLiveReview.ReachResults(game,menu);
+                while(won.MoveNext()) yield return won.Current;
+                yield return end;
+                Require(game.Phase==RunPhase.Results && game.WinSequence && game.CurrentReceipt?.claimed==true,
+                    "Expected a settled win before "+exit);
+                var receipt=game.CurrentReceipt;
+                int balance=game.Progression.Gold;
+                if(exit=="Back") menu.SendMessage("HandleBack");
+                else Press(exit);
+                Require(Visible("HouseAdClose") && game.Phase==RunPhase.Results,
+                    "Victory exit bypassed the ad: "+exit);
+                var card=menu.UICanvas.GetComponentInChildren<SorcererHouseAd>();
+                if(exit=="Back") card.SendMessage("HandleBack");
+                yield return end;
+                CheckOpen(1,true);
+                Require(game.CurrentReceipt==receipt && game.Progression.Gold==balance &&
+                    Timer(card).Contains("Возврат"),"Incorrect transition pending on "+exit);
+                // A second navigation request while the ad is open must be ignored.
+                menu.SendMessage("HandleBack");
+                CheckOpen(1,true);
+                if(exit=="Back") card.SendMessage("HandleBack");
+                else Press("HouseAdClose");
+                yield return end;
+                CheckClosed();
+                bool retry=exit=="RetryButton";
+                Require(game.Phase==(retry?RunPhase.Ready:RunPhase.Menu) &&
+                    Visible(retry?"ReadyPlayButton":"PlayButton") && game.Selected.id=="LumiLai" &&
+                    game.Progression.Gold==balance,"Wrong destination or wallet after "+exit);
+                Shot("Exit"+exit);
+            }
             var finish=StarShopLiveReview.ReachResults(game,menu);
             while(finish.MoveNext()) yield return finish.Current;
             yield return end;
@@ -290,6 +325,22 @@ namespace RadioArchipelago.Editor
                 CheckClosed();
                 Require(menu.ReviewNetworkShows==2+i && game.Phase==RunPhase.Menu &&
                     game.Selected.id=="TikoTa" && game.Progression.Gold==expected,"Unexpected ad after online bonus.");
+            }
+            foreach(var exit in new[]{"RetryButton","HomeButton","NextTrackButton"})
+            {
+                Require(menu.SelectSong(lumi) && game.PreviewTrack(lumi),"Cannot revisit the first island.");
+                yield return end;
+                finish=StarShopLiveReview.ReachResults(game,menu);
+                while(finish.MoveNext()) yield return finish.Current;
+                yield return end;
+                int shows=menu.ReviewNetworkShows, before=game.Progression.Gold;
+                Press(exit);
+                yield return end;
+                CheckClosed();
+                Require(menu.ReviewNetworkShows==shows+1 && game.Progression.Gold==before &&
+                    game.Phase==(exit=="RetryButton"?RunPhase.Ready:RunPhase.Menu) &&
+                    game.Selected.id==(exit=="NextTrackButton"?"TikoTa":"LumiLai"),
+                    "Expected one network interstitial and correct destination for "+exit);
             }
         }
     }
