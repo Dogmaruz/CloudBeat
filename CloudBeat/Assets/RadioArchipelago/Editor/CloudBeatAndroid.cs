@@ -31,7 +31,19 @@ namespace RadioArchipelago.Editor
 #if CLOUDBEAT_YANDEX_RELEASE
             // A candidate goes straight to the publisher's signer. Never use
             // Unity's default debug identity with live placements.
-            const string unsigned="android.buildTypes.release.signingConfig = null";
+            // AGP adds "-unsigned" to the name. Unity's MoveFinalPackage task
+            // expects launcher-release.apk regardless of the signing settings.
+            const string unsigned=@"android.buildTypes.release.signingConfig = null
+def cloudBeatApks = layout.buildDirectory.dir('outputs/apk/release')
+tasks.configureEach { t ->
+    if (t.name == 'assembleRelease') {
+        t.doLast {
+            def apks = cloudBeatApks.get()
+            java.nio.file.Files.copy(apks.file('launcher-release-unsigned.apk').asFile.toPath(),
+                apks.file('launcher-release.apk').asFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+}";
             if(CloudBeatBuild.PreparingCandidate && !File.ReadAllText(launcher).Contains(unsigned))
                 File.AppendAllText(launcher,"\n"+unsigned+"\n",Utf8);
 #endif
