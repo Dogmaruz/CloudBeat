@@ -596,18 +596,33 @@ namespace RadioArchipelago
                 try
                 {
                     renderer.BakeMesh(scratch, true);
+                    // Accumulate in skin-local bone order, then merge shared joints across
+                    // renderers. No managed/native Transform calls in the vertex loop.
+                    var toWorld = renderer.transform.localToWorldMatrix;
+                    var positions = new Vector3[bones.Length];
+                    var totals = new float[bones.Length];
                     var vertices = scratch.vertices; int at = 0;
                     for (int vertex = 0; vertex < vertices.Length; vertex++)
                     {
-                        Vector3 world = renderer.transform.TransformPoint(vertices[vertex]);
-                        for (int influence = 0; influence < counts[vertex]; influence++)
+                        Vector3 world = toWorld.MultiplyPoint3x4(vertices[vertex]);
+                        int end = at + counts[vertex];
+                        while (at < end)
                         {
                             var weight = weights[at++];
-                            if (weight.weight <= .0001f || weight.boneIndex >= bones.Length) continue;
-                            var bone = bones[weight.boneIndex]; if (bone == null) continue;
-                            if (!result.ContainsKey(bone)) { result.Add(bone, Vector3.zero); sums.Add(bone, 0); }
-                            result[bone] += world * weight.weight; sums[bone] += weight.weight;
+                            int index = weight.boneIndex;
+                            if (weight.weight <= .0001f || index >= bones.Length) continue;
+                            positions[index] += world * weight.weight;
+                            totals[index] += weight.weight;
                         }
+                    }
+                    for (int i = 0; i < bones.Length; i++)
+                    {
+                        var bone = bones[i];
+                        if (totals[i] == 0 || !bone) continue;
+                        result.TryGetValue(bone, out var position);
+                        sums.TryGetValue(bone, out float total);
+                        result[bone] = position + positions[i];
+                        sums[bone] = total + totals[i];
                     }
                 }
                 finally

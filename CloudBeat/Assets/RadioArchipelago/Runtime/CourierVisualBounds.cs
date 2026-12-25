@@ -28,9 +28,18 @@ namespace RadioArchipelago
                     if (renderer is SkinnedMeshRenderer skin && skin.sharedMesh != null)
                     {
                         if (scratch == null) { scratch = new Mesh { name = "Courier bounds sample" }; vertices = new List<Vector3>(); }
-                        // Renderer-local vertices: TransformPoint below applies its scale once.
+                        // Renderer-local vertices: the matrix below applies the scale once.
                         skin.BakeMesh(scratch, true); scratch.GetVertices(vertices);
-                        var bones = skin.bones;
+                        // Resolve Unity objects once per bone, not for every vertex influence.
+                        bool[] bodyBones = null;
+                        if (bodyOnly)
+                        {
+                            var bones = skin.bones;
+                            bodyBones = new bool[bones.Length];
+                            for (int i = 0; i < bones.Length; ++i)
+                                bodyBones[i] = bones[i] && IsBodyBone(bones[i].name);
+                        }
+                        var toWorld = skin.transform.localToWorldMatrix;
                         var counts = skin.sharedMesh.GetBonesPerVertex();
                         var weights = skin.sharedMesh.GetAllBoneWeights();
                         int cursor = 0;
@@ -42,12 +51,12 @@ namespace RadioArchipelago
                                 for (int i = 0; i < counts[vertexIndex]; i++)
                                 {
                                     var weight = weights[cursor++];
-                                    if (bones[weight.boneIndex] != null && IsBodyBone(bones[weight.boneIndex].name)) bodyWeight += weight.weight;
+                                    if (bodyBones[weight.boneIndex]) bodyWeight += weight.weight;
                                 }
                                 if (bodyWeight < .5f) continue;
                             }
                             var vertex = vertices[vertexIndex];
-                            var point = skin.transform.TransformPoint(vertex);
+                            var point = toWorld.MultiplyPoint3x4(vertex);
                             if (!found) { bounds = new Bounds(point, Vector3.zero); found = true; }
                             else bounds.Encapsulate(point);
                         }
