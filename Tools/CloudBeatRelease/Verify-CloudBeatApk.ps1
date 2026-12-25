@@ -285,6 +285,34 @@ function Get-CloudBeatAdUnits([byte[]] $Data, [string] $Mode) {
     # ASCII/UTF-16LE too, but never count them as evidence of actual code literals.
     $afterPool = $pool+$poolBytes
     $raw = [Text.Encoding]::ASCII.GetString($Data,$afterPool,$Data.Length-$afterPool)
+    # IL2CPP v107 packs field defaults consecutively. A 26-byte string has
+    # length prefix 0x34, which otherwise reads as a trailing "4" on the
+    # previous unit. Separate only two confirmed, contiguous field records.
+    if ($table -ge 116 -and $Mode -eq 'Release') {
+        $fields = [BitConverter]::ToInt32($Data,92)
+        $fieldBytes = [BitConverter]::ToInt32($Data,96)
+        $fieldCount = [BitConverter]::ToInt32($Data,100)
+        $defaults = [BitConverter]::ToInt32($Data,104)
+        $defaultBytes = [BitConverter]::ToInt32($Data,108)
+        if ($fields -lt $afterPool -or $fieldCount -le 0 -or $fieldBytes -ne 8L*$fieldCount -or
+            $defaults -lt $fields+8L*$fieldCount -or $defaultBytes -lt 0 -or
+            $defaultBytes -gt $Data.Length-$defaults) { throw 'Проверьте структуру полей IL2CPP v107.' }
+        for ($i=0; $i -lt $fieldCount-1; $i++) {
+            # The current title uses 16-bit field and type indices and a 32-bit data index.
+            $record = $fields+8*$i
+            $a = [BitConverter]::ToInt32($Data,$record+4)
+            $b = [BitConverter]::ToInt32($Data,$record+12)
+            if ($a -lt 0 -or $b -ge $defaultBytes -or $b -le $a+1 -or $b-$a -gt 64) { continue }
+            if ($Data[$defaults+$b] -lt 48 -or $Data[$defaults+$b] -gt 57 -or
+                $Data[$defaults+$a] -ne 2*($b-$a-1) -or
+                [BitConverter]::ToUInt16($Data,$record+2) -ne [BitConverter]::ToUInt16($Data,$record+10)) { continue }
+            $field = [Text.Encoding]::ASCII.GetString($Data,$defaults+$a+1,$b-$a-1)
+            if ($field -cin $expected) {
+                $boundary=$defaults+$b-$afterPool
+                $raw=$raw.Insert($boundary,' ').Remove($boundary+1,1)
+            }
+        }
+    }
     foreach ($text in $raw,$raw.Replace([string][char]0,'')) {
         foreach ($match in [regex]::Matches($text,$pattern)) {
             if ($match.Value -cnotin $expected) { throw "Обнаружен посторонний рекламный блок в метаданных $Mode." }

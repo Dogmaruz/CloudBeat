@@ -86,6 +86,41 @@ Assert-CloudBeatRejected 'ID только в полях' {
 Assert-CloudBeatRejected 'демо в UTF-16' {
     Get-CloudBeatAdUnits (New-CloudBeatMetadataSample $live ([Text.Encoding]::Unicode.GetBytes($demo[0]))) Release
 } 'посторонний'
+# Mirror the two adjacent string defaults in the Android player. The next
+# compressed length byte is an ASCII digit but belongs to another record.
+function New-CloudBeatFieldSample([string] $Placement) {
+    $base = New-CloudBeatMetadataSample $live
+    $padding = 116 - 32
+    $fields = $base.Length + $padding
+    $defaults = $fields + 16
+    $following = [Text.Encoding]::ASCII.GetBytes('Cloud Beat Yandex release ')
+    $id = [Text.Encoding]::ASCII.GetBytes($Placement)
+    $length = $id.Length + 1 + $following.Length + 1
+    $bytes = [byte[]]::new($defaults+$length)
+    [Array]::Copy($base,0,$bytes,0,32)
+    [Array]::Copy($base,32,$bytes,116,$base.Length-32)
+    foreach($offset in 8,20){
+        [BitConverter]::GetBytes([int]([BitConverter]::ToInt32($base,$offset)+$padding)).CopyTo($bytes,$offset)
+    }
+    $values = @($fields,16,2,$defaults,$length,$length)
+    for($i=0;$i -lt $values.Length;$i++){
+        [BitConverter]::GetBytes([int]$values[$i]).CopyTo($bytes,92+4*$i)
+    }
+    [BitConverter]::GetBytes([int]($id.Length+1)).CopyTo($bytes,$fields+12)
+    $bytes[$defaults] = 2*$id.Length
+    $id.CopyTo($bytes,$defaults+1)
+    $bytes[$defaults+$id.Length+1] = 2*$following.Length
+    $following.CopyTo($bytes,$defaults+$id.Length+2)
+    return ,$bytes
+}
+$null = Get-CloudBeatAdUnits (New-CloudBeatFieldSample $live[0]) Release
+Assert-CloudBeatRejected 'изменённый номер в поле' {
+    Get-CloudBeatAdUnits (New-CloudBeatFieldSample ($live[0]+'4')) Release
+} 'посторонний'
+$badIndex = New-CloudBeatFieldSample $live[0]
+[BitConverter]::GetBytes([int]999999).CopyTo($badIndex,104)
+Assert-CloudBeatRejected 'выход за границу таблицы полей' { Get-CloudBeatAdUnits $badIndex Release } 'структуру полей'
+
 $release[32] = 1
 Assert-CloudBeatRejected 'битый индекс' { Get-CloudBeatAdUnits $release Release } 'таблица литералов'
 
