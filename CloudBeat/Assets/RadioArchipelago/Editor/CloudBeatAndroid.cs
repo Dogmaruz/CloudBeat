@@ -28,6 +28,13 @@ namespace RadioArchipelago.Editor
             var rules=File.ReadAllText(script);
             if(!File.ReadAllText(launcher).Contains(rules))
                 File.AppendAllText(launcher,"\n"+rules+"\n",Utf8);
+#if CLOUDBEAT_YANDEX_RELEASE
+            // A candidate goes straight to the publisher's signer. Never use
+            // Unity's default debug identity with live placements.
+            const string unsigned="android.buildTypes.release.signingConfig = null";
+            if(CloudBeatBuild.PreparingCandidate && !File.ReadAllText(launcher).Contains(unsigned))
+                File.AppendAllText(launcher,"\n"+unsigned+"\n",Utf8);
+#endif
         }
 
         // A 108 dp adaptive layer shows only its central 72 dp at rest.

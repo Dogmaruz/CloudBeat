@@ -10,6 +10,7 @@
 ./Verify-CloudBeatApk.ps1 -Mode Release -Apk ./release.apk -VersionCode 3 -CertificateSha256 $publicCertFingerprint -ReportPath ./release.json
 .NOTES
 TestAds использует тестовую подпись Preview и проверяет оба демоблока Яндекса.
+Candidate проверяет неподписанный APK с рабочими блоками перед локальной подписью.
 Release требует постоянную подпись, два рабочих блока Cloud Beat и отсутствие демоблоков в коде игры.
 Проверка точных строк IL2CPP подтверждает набор ID. Назначение блоков и выдачу награды проверяйте отдельно.
 Наличие литерала 8.7.0 не подтверждает разрешённую Gradle версию. Сверьте её отдельно.
@@ -20,7 +21,7 @@ Release требует постоянную подпись, два рабочи�
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string] $Apk,
-    [Parameter(Mandatory)][ValidateSet('Preview','Release','TestAds')][string] $Mode,
+    [Parameter(Mandatory)][ValidateSet('Preview','Release','TestAds','Candidate')][string] $Mode,
     [Parameter(Mandatory)][ValidateRange(1,2100000000)][int] $VersionCode,
     [ValidateNotNullOrEmpty()][string] $VersionName = '1.0.0',
     [string] $ReferenceApk,
@@ -33,7 +34,8 @@ $ErrorActionPreference = 'Stop'
 $package = 'com.dogmaruz.cloudbeat'
 $expectedPermissions = @('android.permission.VIBRATE', "$package.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
 $testAds = $Mode -eq 'TestAds'
-$adsEnabled = $Mode -in 'TestAds','Release'
+$candidate = $Mode -eq 'Candidate'
+$adsEnabled = $Mode -in 'TestAds','Release','Candidate'
 if ($adsEnabled) {
     $expectedPermissions += @('android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE')
 }
@@ -107,6 +109,21 @@ function Get-CloudBeatBoolean([string] $Attributes, [string] $Name, [bool] $Requ
         '^(\(type 0x12\)0x[0-9a-f]+|true)$' { return $true }
         default { throw "Не удалось проверить значение android:$Name" }
     }
+}
+
+function Assert-UnsignedCloudBeatApk([string] $Path) {
+    # Check only Gradle's unsigned output. A signed APK or an arbitrary
+    # verification failure is not an acceptable replacement for this input.
+    try {
+        $null = Get-CloudBeatSignature $Path
+    } catch {
+        if ($_.Exception.Message -match 'DOES NOT VERIFY' -and
+            $_.Exception.Message -match 'Missing META-INF/MANIFEST.MF|No JAR signatures|No signatures found') {
+            return
+        }
+        throw
+    }
+    throw 'Для Candidate нужен неподписанный APK до применения ключа издателя.'
 }
 
 function Get-CloudBeatAdsMetadata([string] $Manifest, [string] $Resources) {
@@ -431,7 +448,10 @@ $target = Get-Item -LiteralPath $Apk
 if ($target.PSIsContainer -or $target.Extension -ne '.apk') { throw 'Укажите файл APK' }
 if ($ReportPath -and [IO.Path]::GetExtension($ReportPath) -ne '.json') { throw 'Отчёт должен иметь расширение .json' }
 $preview = $Mode -eq 'Preview' -or $testAds
-if ($preview) {
+if ($candidate) {
+    if ($CertificateSha256 -or $ReferenceApk) { throw 'Для кандидата сертификат и эталон не применяются.' }
+    $expectedDigest = $null
+} elseif ($preview) {
     if (!$ReferenceApk) { throw "В режиме $Mode нужен предыдущий APK в -ReferenceApk" }
     $reference = Get-Item -LiteralPath $ReferenceApk
     if ($reference.PSIsContainer -or $target.FullName -eq $reference.FullName) { throw 'Укажите отдельный предыдущий APK' }
@@ -469,9 +489,15 @@ try {
         foreach ($match in [regex]::Matches($badging,"(?m)^uses-permission[^:]*: name='([^']+)'")) { $match.Groups[1].Value }
     ) | Sort-Object -Unique -CaseSensitive
     $permissions = @($permissions)
-    $signature = Get-CloudBeatSignature $target.FullName
+    if ($candidate) {
+        Assert-UnsignedCloudBeatApk $target.FullName
+        $signature = [pscustomobject]@{ verified=$false; pending=$true; certificateSha256=$null; androidDebug=$false }
+    } else {
+        $signature = Get-CloudBeatSignature $target.FullName
+    }
     $null = Invoke-CloudBeatTool $zipalign @('-c','-P','16','4',$target.FullName)
-    $payload = Test-CloudBeatPayload $target.FullName $manifest $Mode
+    $payloadMode = if ($candidate) { 'Release' } else { $Mode }
+    $payload = Test-CloudBeatPayload $target.FullName $manifest $payloadMode
     if ($adsEnabled) {
         $resources = Invoke-CloudBeatTool $aapt @('dump','resources',$target.FullName)
         $adsKey = if ($testAds) { 'testAds' } else { 'releaseAds' }
@@ -493,8 +519,10 @@ try {
         if ($debuggable -or $badging -cmatch '(?m)^application-debuggable\b') { 'android:debuggable включён' }
         foreach ($value in $permissions) { if ($value -cnotin $expectedPermissions) { "лишнее разрешение $value" } }
         foreach ($value in $expectedPermissions) { if ($value -cnotin $permissions) { "отсутствует разрешение $value" } }
-        if ($signature.androidDebug -ne $preview) { "подпись Android Debug не соответствует режиму $Mode" }
-        if ($signature.certificateSha256 -cne $expectedDigest) { 'не совпадает SHA-256 сертификата' }
+        if (!$candidate) {
+            if ($signature.androidDebug -ne $preview) { "подпись Android Debug не соответствует режиму $Mode" }
+            if ($signature.certificateSha256 -cne $expectedDigest) { 'не совпадает SHA-256 сертификата' }
+        }
         if ($adsEnabled) {
             if ($permissions -match '\.(?:AD_ID|ACCESS_ADSERVICES_AD_ID|ACCESS_\w*LOCATION\w*)$') {
                 'Сборка с рекламой запрещает доступ к рекламному идентификатору и местоположению'
@@ -507,6 +535,7 @@ try {
     $report = [ordered]@{
         passed = $true
         mode = $Mode
+        signedRelease = $Mode -eq 'Release' -and $signature.verified
         verifiedUtc = [DateTime]::UtcNow.ToString('o')
         apk = $target.Name
         bytes = $guard.Length

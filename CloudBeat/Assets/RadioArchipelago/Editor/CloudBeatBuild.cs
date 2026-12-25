@@ -97,13 +97,20 @@ namespace RadioArchipelago.Editor
                 throw new BuildFailedException("Missing release staging marker or Yandex Android bridge.");
             var source=Resources.Load<TextAsset>(CloudBeatPublisher.ResourcePath);
             var owner=source ? JsonUtility.FromJson<CloudBeatPublisher>(source.text) : null;
-            if(owner==null || string.IsNullOrWhiteSpace(owner.publisher) || !owner.TryGetPrivacyUri(out _) ||
+            if(owner==null || string.IsNullOrWhiteSpace(owner.publisher) ||
+                (!string.IsNullOrEmpty(owner.privacyUrl) && !owner.TryGetPrivacyUri(out _)) ||
                 string.IsNullOrWhiteSpace(owner.supportEmail) ||
                 !System.Text.RegularExpressions.Regex.IsMatch(owner.supportEmail,@"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
-                throw new BuildFailedException("Release requires publisher, support email and public HTTPS policy.");
+                throw new BuildFailedException("Invalid publisher, support email or optional HTTPS address.");
             if(!int.TryParse(Required("CLOUDBEAT_LAST_CODE"),out var last) || last<0 ||
                 PlayerSettings.Android.bundleVersionCode<=last)
                 throw new BuildFailedException("Increase the Android version code.");
+            if(PreparingCandidate)
+            {
+                PlayerSettings.Android.useCustomKeystore=false;
+                BuildAndroid("Builds/CloudBeatCandidate","CloudBeat-unsigned.apk");
+                return;
+            }
             string key=Path.GetFullPath(Required("CLOUDBEAT_KEYSTORE"));
             string alias=Required("CLOUDBEAT_ALIAS");
             if(!File.Exists(key) || Path.GetFileName(key).Equals("debug.keystore",StringComparison.OrdinalIgnoreCase) ||
@@ -133,11 +140,16 @@ namespace RadioArchipelago.Editor
 #endif
         }
 
+        internal static bool PreparingCandidate => Application.isBatchMode &&
+            Environment.GetEnvironmentVariable("CLOUDBEAT_ISOLATED_BUILD")=="1" &&
+            Environment.GetEnvironmentVariable("CLOUDBEAT_PREPARE_SIGNING")=="1";
+
         static void BuildAndroid(string folder,string file)
         {
 #if CLOUDBEAT_YANDEX_RELEASE
-            if(folder!="Builds/CloudBeatRelease" || !PlayerSettings.Android.useCustomKeystore)
-                throw new BuildFailedException("Production ad units require the signed release workflow.");
+            if(PreparingCandidate ? folder!="Builds/CloudBeatCandidate" :
+                folder!="Builds/CloudBeatRelease" || !PlayerSettings.Android.useCustomKeystore)
+                throw new BuildFailedException("Production ad units require the release workflow.");
 #elif CLOUDBEAT_YANDEX_DEMO
             if(folder!="Builds/CloudBeatTestAds")
                 throw new BuildFailedException("Demo ads may only be packaged in TestAdsAndroid.");
