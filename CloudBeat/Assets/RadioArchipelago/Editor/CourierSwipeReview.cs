@@ -291,12 +291,15 @@ namespace RadioArchipelago.Editor
                     if(Purchase)
                     {
                         var sprite=Rect(Middle).GetComponentsInChildren<Image>().Single(image=>image.name=="Portrait").sprite;
+                        Require(Application.targetFrameRate==60,"The mobile carousel stayed at the idle frame cap during a swipe.");
                         if(Current.step=="after purchase") Capture("04-during");
                         PodiumModel(Array.FindIndex(heroes,h=>h.icon==sprite),true);
                     }
                 }
                 Send(useTouch,to,Phase.Ended);
                 yield return Wait(14);
+                if(Purchase && steps!=0 && game.Phase==RunPhase.Menu)
+                    Require(Application.targetFrameRate==30,"The settled mobile carousel kept the higher frame rate.");
             }
 
             game.SetVolume(0);

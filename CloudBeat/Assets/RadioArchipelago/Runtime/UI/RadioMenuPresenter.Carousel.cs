@@ -88,6 +88,7 @@ namespace RadioArchipelago.UI
         private void DrawPortraits(float scroll,bool rebind=false)
         {
             int nearest=Mathf.RoundToInt(scroll);
+            bool changed=rebind || nearest!=Mathf.RoundToInt(position);
             position=scroll;
             for(int i=0;i<portraitSlots.Length;i++)
             {
@@ -116,6 +117,7 @@ namespace RadioArchipelago.UI
             }
             // The centre card owns the podium even while the finger is down.
             // Browsing is visual only, the save changes at the end of the swipe.
+            if(!changed) return;
             int centre=Wrap(nearest);
             var definition=couriers.entries[centre];
             homePreview.ShowPortrait(definition);
@@ -132,6 +134,7 @@ namespace RadioArchipelago.UI
         {
             swipeOwner=null;
             snapping=false;
+            game.SetCarouselMoving(false);
             DrawPortraits(courierSelection.SelectedIndex,true);
         }
 
@@ -155,6 +158,7 @@ namespace RadioArchipelago.UI
         internal bool BeginCourierSwipe(HomeCourierSwipe sender)
         {
             if(!CanBrowse || swipeOwner!=null || stepPixels<1 || couriers.entries.Length<2) return false;
+            game.SetCarouselMoving(true);
             swipeOwner=sender;
             snapping=false;
             dragFrom=position;
@@ -201,6 +205,7 @@ namespace RadioArchipelago.UI
             snapTo=target;
             snapTime=0;
             snapping=true;
+            game.SetCarouselMoving(true);
             if(Mathf.Abs(target-position)<.002f) CommitCourier();
         }
 
@@ -208,7 +213,7 @@ namespace RadioArchipelago.UI
         {
             if(!snapping)
             {
-                if(swipeOwner==null && CanBrowse && modal==null) homePreview.WarmNeighbour();
+                if(swipeOwner==null && !loadingStage && CanBrowse && modal==null) homePreview.WarmNeighbour();
                 return;
             }
             snapTime+=dt;
@@ -220,6 +225,7 @@ namespace RadioArchipelago.UI
         private void CommitCourier()
         {
             snapping=false;
+            game.SetCarouselMoving(false);
             if(!CanBrowse) {ResetCourierStrip();return;}
             int next=Wrap(snapTo);
             // Only a settled, owned hero can change equipment or PlayerPrefs.

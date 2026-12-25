@@ -977,7 +977,7 @@ namespace RadioArchipelago.UI
         private void RefreshCouriers()
         {
             ResetCourierStrip();
-            RefreshWorkshopSelection();
+            if(view=="Workshop") RefreshWorkshopSelection();
         }
 
         private void RefreshAtlas()
@@ -1278,7 +1278,7 @@ namespace RadioArchipelago.UI
             pendingId=null; applyPurchase=null; shownCoins=-1;
             guideScreen=rideTip=null; guideHand=guideDot=null;
             panorama?.Dispose(); panorama=null;
-            if(game!=null) game.Changed-=Refresh;
+            if(game!=null) { game.SetCarouselMoving(false); game.Changed-=Refresh; }
             if(courierSelection!=null) courierSelection.Changed-=RefreshCouriers;
             if(canvas!=null)
             {

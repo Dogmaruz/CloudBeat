@@ -5,7 +5,22 @@ namespace CloudBeat.Game
 {
     public sealed partial class IslandRun
     {
-        private bool _mobileRendering;
+        private bool _mobileRendering, _carouselMoving;
+
+        internal void SetCarouselMoving(bool moving)
+        {
+            if (!_mobileRendering || _carouselMoving == moving) return;
+            _carouselMoving = moving && Phase == RunPhase.Menu;
+            UpdateMobileFrameRate();
+        }
+
+        private void UpdateMobileFrameRate()
+        {
+            if (Phase != RunPhase.Menu) _carouselMoving = false;
+            int fps = Phase == RunPhase.Playing || _carouselMoving ? 60 : 30;
+            if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
+        }
+
         private Camera _coveredCamera;
         private UniversalAdditionalCameraData _coveredCameraData;
         private int _worldMask;
@@ -17,8 +32,7 @@ namespace CloudBeat.Game
         private void ApplyPhaseRendering(bool postProcessing)
         {
             if (!_mobileRendering) return;
-            int fps = Phase == RunPhase.Playing ? 60 : 30;
-            if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
+            UpdateMobileFrameRate();
 
             // The opaque menu owns separate cameras for its 3D portraits.
             // Keep the stage camera's AudioListener and screen clear alive.

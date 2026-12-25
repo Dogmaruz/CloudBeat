@@ -117,7 +117,7 @@ namespace CloudBeat.Game
             Songs = _catalog.Songs;
             if (Presenter is RadioArchipelago.UI.RadioMenuPresenter) _couriers.BindWardrobe(Progression);
             Progression.Changed += NotifyChanged;
-            _couriers.Changed += RebuildCourier;
+            _couriers.Changed += OnCourierChanged;
             _songSource = gameObject.AddComponent<AudioSource>(); _songSource.playOnAwake = false;
             _cueSource = gameObject.AddComponent<AudioSource>(); _cueSource.playOnAwake = false;
             CreateVoiceSource();
@@ -238,6 +238,14 @@ namespace CloudBeat.Game
             if (IslandActive) islandStage.PrepareEnvironment(_stageRig, _camera);
         }
 
+        private void OnCourierChanged()
+        {
+            // The podium has its own model. Defer the covered world actor even
+            // when the island has already been loaded by a previous run.
+            if (MenuWorldHidden) _courierPending = true;
+            else RebuildCourier();
+        }
+
         public void RebuildCourier()
         {
             if (Actor == null || _couriers == null) return;
@@ -353,6 +361,7 @@ namespace CloudBeat.Game
             if (Phase != RunPhase.Menu && Phase != RunPhase.Ready) return;
             if (!Progression.CanPlaySong(Selected.id)) return;
             if (pendingIsland != null) Prepare(Selected, RunPhase.Ready);
+            if (_courierPending) RebuildCourier();
             var start = _pads.First(t => t.element.kind == "Start");
             ResetLaps();
             // Only legacy, non-island charts can override the normal starting tempo.
@@ -823,7 +832,7 @@ namespace CloudBeat.Game
         {
             if (Progression != null)
             {
-                if (Actor != null && _courierId != _couriers.SelectedId) RebuildCourier();
+                if (Actor != null && _courierId != _couriers.SelectedId) OnCourierChanged();
                 var settings = Progression.State.settings;
                 ApplySavedMix();
                 _renderSettings.Apply(_camera, settings.postProcessing);
@@ -837,7 +846,7 @@ namespace CloudBeat.Game
         {
             Progression?.FlushPickups();
             if (Progression != null) Progression.Changed -= NotifyChanged;
-            if (_couriers != null) _couriers.Changed -= RebuildCourier;
+            if (_couriers != null) _couriers.Changed -= OnCourierChanged;
             if (_songSource != null) _songSource.Stop();
             if (_cueSource != null) _cueSource.Stop();
         }
