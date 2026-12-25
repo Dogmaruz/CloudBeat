@@ -61,7 +61,7 @@ namespace RadioArchipelago.UI
         private GameObject lapBadge, readyHome;
         private int displayedLap;
         private TMP_Text soundValue, vibrationValue, effectsValue;
-        private UnityEngine.UI.Image hudFill;
+        private CloudSongProgress songProgress;
         private UnityEngine.UI.Button resumeButton, nextButton, reviveButton;
         private TMP_Text reviveLabel;
         private GameObject readyPrompt;
@@ -709,8 +709,9 @@ namespace RadioArchipelago.UI
             hudCombo=Display("Combo",top.transform,"",15,SeaGreen,.16f,.03f,.74f,.416f,TextAlignmentOptions.MidlineLeft);
             CloudSprite("FinishCup",top.transform,"Cup",.722f,.178f,.842f,.822f);
             hudProgress=Display("Progress",top.transform,"0%",19,BerryInk,.836f,.13f,.959f,.87f,TextAlignmentOptions.MidlineRight);
-            Panel("ProgressTrack",hud.transform,new Vector2(.08f,.896f),new Vector2(.92f,.905f),new Color32(255,253,232,206),true);
-            hudFill=Panel("ProgressFill",hud.transform,new Vector2(.08f,.896f),new Vector2(.08f,.905f),new Color32(28,220,192,255),true);
+            var track=Rect("ProgressTrack",hud.transform,new Vector2(.08f,.8865f),new Vector2(.92f,.896f));
+            songProgress=track.gameObject.AddComponent<CloudSongProgress>();
+            songProgress.raycastTarget=false;
             BuildStarRunCounter();
             var badge=CloudButtonFace.Add(Rect("LapBadge",hud.transform,new Vector2(.405f,.811f),new Vector2(.96f,.877f)),Paper);
             Lift(badge,2);
@@ -1131,8 +1132,7 @@ namespace RadioArchipelago.UI
         private void RefreshProgress()
         {
             float progress=Mathf.Clamp01(game.Progress);
-            var fill=(RectTransform)hudFill.transform;
-            fill.anchorMax=new Vector2(.08f+.84f*progress,.905f);
+            songProgress.SetProgress(progress);
             int percent=Mathf.FloorToInt(progress*100);
             if(percent!=lastProgressPercent) {lastProgressPercent=percent;hudProgress.text=percent+"%";}
         }

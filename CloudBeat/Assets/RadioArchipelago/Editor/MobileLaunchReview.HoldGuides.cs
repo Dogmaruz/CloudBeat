@@ -32,6 +32,8 @@ namespace RadioArchipelago.Editor
             R.worldReady=game.Phase==RunPhase.Playing && game.IslandStage.IsActiveFor("LumiLai");
             Require(R.menuOnly && R.asyncLoad && R.worldReady,"Expected mobile start on LumiLai.");
             game.Music.Stop();
+            var track=menu.UICanvas.GetComponentInChildren<CloudSongProgress>(true);
+            Require(track && track.canvasRenderer && !track.raycastTarget,"Missing or interactive song progress.");
             var beads=game.Tiles.Where(t=>t.element.id==9).ToArray();
             Require(beads.Count(t=>t.element.sourceIndex==15)==2 && beads.Count(t=>t.element.sourceIndex==58)==1,
                 "The musical checkpoints have changed.");
@@ -50,6 +52,8 @@ namespace RadioArchipelago.Editor
                 clock.DspTime+=1d/45;
                 yield return end;
                 Require(game.Phase==RunPhase.Playing,"Miss at "+game.GameTime);
+                Require(track.isActiveAndEnabled && Mathf.Abs(track.Progress-game.Progress)<.001f,
+                    "Song progress detached from the run clock.");
                 if(game.GameTime<samples[next].Item1)continue;
                 string label=samples[next++].Item2;
                 int visible=guides.Count(r=>r.enabled && r.gameObject.activeInHierarchy);
@@ -62,9 +66,10 @@ namespace RadioArchipelago.Editor
                 {
                     Require(visible==2 && game.Support && game.Support.element.sourceIndex==58,"Wrong guide progress.");
                     int score=game.Score;
+                    float progress=track.Progress;
                     game.Pause();
                     yield return end;
-                    Require(game.Phase==RunPhase.Paused && game.Score==score &&
+                    Require(game.Phase==RunPhase.Paused && game.Score==score && track.Progress==progress &&
                         guides.Count(r=>r.enabled && r.gameObject.activeInHierarchy)==visible,"Pause changed the hold.");
                     game.Resume();
                     game.Music.Stop();
